@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#159767">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="img/icon-512.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Legend Hub">
+<title>Legend Hub</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: plain, direct crew talk; a tool for the truck, not a brochure.
+   IDEA: the 2026 Legend logo (white on Kelly green) and the laminated price card: green field, white plaques, condensed lettering.
+   PICTURE: the home screen tiles and the Week 1 day-by-day plaques are the picture.
+   COLOUR and TYPE: Legend Kelly green #159767 (from the logo) dominant, white plaques, sharp amber accent for "today/next"; Barlow Condensed + Barlow.
+   LAYOUT: one column, phone first, big tap targets; hash views for each section. */
+:root{color-scheme:light dark;
+--g:#159767;--g2:#0f7350;--plaque:light-dark(#ffffff,#16221b);--bg:light-dark(#eef3ef,#0d1511);
+--ink:light-dark(#14201a,#e9f1ec);--mute:light-dark(#4d5e55,#a3b5ab);--line:light-dark(#d5e0d8,#26372d);--acc:#f2b632}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.brand,.tile b,.day b{font-family:"Barlow Condensed",Barlow,sans-serif;letter-spacing:.01em}
+header{background:var(--g);color:#fff;padding:14px max(4vw,16px) 12px;position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px}
+.logo{height:48px;width:auto;display:block}
+.brand{font-size:26px;font-weight:700;line-height:1;flex:1}
+.brand small{display:block;font:500 13px Barlow,sans-serif;opacity:.85;margin-top:2px}
+header button{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:10px;font:600 15px Barlow;padding:0 14px;min-height:44px}
+select{font:600 15px Barlow;border-radius:10px;min-height:44px;padding:0 10px;border:1px solid rgba(255,255,255,.35);background:#fff;color:#14201a}
+main{max-width:760px;margin:0 auto;padding:18px max(4vw,16px) 60px}
+.hero{background:var(--g);color:#fff;border-radius:18px;padding:20px;margin-bottom:16px;border:3px dashed rgba(255,255,255,.45)}
+.hero h1{margin:0;font-size:clamp(30px,8vw,44px);line-height:1.05}
+.hero p{margin:6px 0 0;opacity:.9}
+.proto{font-size:13px;color:var(--mute);margin:0 0 14px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.tile{display:flex;flex-direction:column;justify-content:space-between;gap:10px;min-height:120px;padding:16px;border-radius:16px;background:var(--plaque);border:1px solid var(--line);color:inherit;text-decoration:none}
+.tile b{font-size:22px;line-height:1.05}
+.tile span{font-size:14px;color:var(--mute)}
+.tile.live{background:var(--g);color:#fff;border-color:var(--g2);grid-column:1/-1;min-height:140px}
+.tile.live span{color:#d9eee0}
+.tile.soon{opacity:.62}
+.tag{display:inline-block;font:600 12px Barlow;padding:2px 8px;border-radius:99px;background:var(--acc);color:#2a1d00;align-self:flex-start}
+.back{display:inline-flex;align-items:center;min-height:44px;color:var(--g);font-weight:600;text-decoration:none}
+:root[data-theme=dark] .back{color:#7fd39b}
+h2{font-size:clamp(28px,7vw,38px);line-height:1.05;margin:4px 0 6px}
+h3{font-size:22px;margin:18px 0 8px}
+.card{background:var(--plaque);border:1px solid var(--line);border-radius:14px;padding:16px;margin:12px 0}
+.list a{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:56px;padding:10px 16px;border-bottom:1px solid var(--line);color:inherit;text-decoration:none;font-weight:600}
+.list a:last-child{border-bottom:0}.list a::after{content:"›";font-size:24px;color:var(--mute)}
+.list small{display:block;font-weight:400;color:var(--mute);font-size:14px}
+.day{display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}
+.day:last-child{border:0}
+.day b{font-size:22px;color:var(--g);line-height:1.1}
+:root[data-theme=dark] .day b{color:#7fd39b}
+.who{font-size:13px;color:var(--mute)}
+.val{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:start;padding:10px 0}
+.val i{font:700 28px "Barlow Condensed";font-style:normal;background:var(--g);color:#fff;border-radius:10px;height:44px;display:grid;place-items:center}
+label.ck{display:flex;gap:12px;align-items:center;min-height:52px;border-bottom:1px solid var(--line);cursor:pointer}
+label.ck input{width:24px;height:24px;accent-color:var(--g);flex:none}
+.note{border-left:4px solid var(--acc);padding:8px 12px;background:light-dark(#fff8e6,#2a2412);border-radius:0 10px 10px 0;font-size:15px;margin:12px 0}
+.d{font-size:12px;font-weight:600;color:var(--mute);border:1px solid var(--line);border-radius:99px;padding:1px 8px;margin-left:6px;white-space:nowrap}
+table{width:100%;border-collapse:collapse;font-size:15px}td,th{text-align:left;padding:10px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.q{padding:14px 0;border-bottom:1px solid var(--line)}.q p{margin:0 0 8px;font-weight:600}
+.opt{display:flex;gap:10px;align-items:center;width:100%;text-align:left;min-height:48px;margin:6px 0;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:transparent;color:inherit;font:16px Barlow}
+.opt.sel{border-color:var(--g);background:light-dark(#e3f2e8,#173523)}
+.opt.ok{border-color:#2e9d57;background:light-dark(#dff3e6,#163a24)}.opt.no{border-color:#c4442f;background:light-dark(#fbe6e2,#3a1b16)}
+.big{width:100%;min-height:52px;border:0;border-radius:14px;background:var(--g);color:#fff;font:700 20px "Barlow Condensed";margin-top:14px}
+.score{font:700 44px/1 "Barlow Condensed";color:var(--g)}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media(prefers-reduced-motion:no-preference){main{animation:in .18s ease-out}@keyframes in{from{opacity:0;transform:translateY(6px)}}}
+</style>
+</head>
+<body>
+<header>
+  <img src="img/logo.jpg" alt="Legend Junk Removal" class="logo"><div class="brand">HUB<small>Team app</small></div>
+  <select id="role" aria-label="Viewing as"><option>Helper</option><option>Crew Lead</option><option>Manager</option><option>Owner</option></select>
+</header>
+<main id="main"><p>Loading…</p></main>
+<script>
+{
+const QUIZ = [{"s": "Safety", "q": "When must you wear eye protection?", "o": ["Any time using a Sawzall or doing demo work", "When the customer asks", "Only on big jobs"], "k": 0}, {"s": "Safety", "q": "The safe way to lift something heavy is:", "o": ["Lift fast to get it over with", "Bend your knees, keep it close, lift with your legs", "Bend at the waist"], "k": 1}, {"s": "Safety", "q": "An item is too heavy or awkward to lift alone. You:", "o": ["Ask for help or use a dolly", "Drag it", "Try anyway"], "k": 0}, {"s": "Safety", "q": "You get hurt on the job, even a small cut. You:", "o": ["Keep working and say nothing", "Tell your crew lead right away", "Tell someone at the end of the week"], "k": 1}, {"s": "Safety", "q": "You find something that looks like chemicals, paint or a needle. You:", "o": ["Don't touch it; tell the crew lead", "Throw it in the customer's trash", "Toss it in the truck"], "k": 0}, {"s": "Safety", "q": "Gloves and closed-toe work boots are required:", "o": ["Optional", "Every job", "Only for demo"], "k": 1}, {"s": "Safety", "q": "Before backing up the truck, a helper should:", "o": ["Yell from the back", "Stay in the cab", "Get out and spot the driver"], "k": 2}, {"s": "Safety", "q": "Loads must be secured with straps or a tarp because:", "o": ["It looks good", "Unsecured loads are dangerous and illegal", "The customer likes it"], "k": 1}, {"s": "Showing up and standards", "q": "Your shift starts at 7:30. You should arrive by:", "o": ["7:20, ready to go", "7:30", "7:45"], "k": 0}, {"s": "Showing up and standards", "q": "You're going to be late or can't make it. You:", "o": ["Call your manager as early as possible", "Text a friend on the crew", "Just don't show up"], "k": 0}, {"s": "Showing up and standards", "q": "Which of these will get you let go?", "o": ["Asking questions", "Dishonesty, unsafe shortcuts, disrespect, or repeated no-shows", "Taking your lunch break"], "k": 1}, {"s": "Showing up and standards", "q": "Using your phone for personal stuff while working with a customer is:", "o": ["Fine", "OK if it's quick", "Not OK"], "k": 2}, {"s": "Showing up and standards", "q": "How you clock in and out:", "o": ["Use the Legend hub / Workiz every shift", "Write it on paper", "Tell the crew lead"], "k": 0}, {"s": "Customers", "q": "When you arrive at a home, you:", "o": ["Greet the customer, introduce yourself, wait for the walkthrough", "Wait in the truck", "Start grabbing stuff"], "k": 0}, {"s": "Customers", "q": "Before taking an item, you must:", "o": ["Guess", "Confirm with the crew lead or customer that it's going", "Take everything near the pile"], "k": 1}, {"s": "Customers", "q": "To protect the customer's home, we:", "o": ["Move fast", "Watch doorways, walls and floors, and use blankets/runners when needed", "Let the customer worry about it"], "k": 1}, {"s": "Customers", "q": "A customer asks a price question you don't know. You:", "o": ["Ignore it", "Make up a number", "Say \"Let me get my crew lead\""], "k": 2}, {"s": "Customers", "q": "When we finish, the work area should be:", "o": ["Mostly clear", "However it ends up", "Swept and cleaner than we found it"], "k": 2}, {"s": "Customers", "q": "At closeout, we ask every happy customer for:", "o": ["A review", "A tip", "Nothing"], "k": 0}, {"s": "Job basics", "q": "Items in good condition should be:", "o": ["Dumped", "Kept by the crew", "Set aside for donation per the SOP"], "k": 2}, {"s": "Job basics", "q": "You break or damage something at a job. You:", "o": ["Tell the crew lead immediately", "Hide it", "Tell the customer it was already like that"], "k": 0}, {"s": "Job basics", "q": "How should a truck be loaded?", "o": ["However it fits", "Light items on the bottom", "Heavy, flat items low and forward; fill gaps; light items on top"], "k": 2}, {"s": "Job basics", "q": "The job checklist in Workiz/hub is:", "o": ["Only for the crew lead", "Optional", "Completed by helpers on every job"], "k": 2}, {"s": "Job basics", "q": "Before/after photos are taken:", "o": ["Never", "Only if the job is big", "On every job, following the photo rules: no faces, house numbers or plates"], "k": 2}, {"s": "Job basics", "q": "If you're not sure how to do something, the right move is:", "o": ["Guess", "Check the SOP in the hub or ask your crew lead", "Wait until someone notices"], "k": 1}];
+const UPDATED = "Dec 4, 2026 (logo added)";
+const $ = s => document.querySelector(s);
+const store = { get(k,d){ try{ return JSON.parse(localStorage.getItem("lh2_"+k)) ?? d }catch(e){ return d } }, set(k,v){ try{ localStorage.setItem("lh2_"+k, JSON.stringify(v)) }catch(e){} } };
+const back = (to="home", label="Home") => `<a class="back" href="#${to}">‹ ${label}</a>`;
+const D = '<span class="d">draft</span>';
+
+const TILES = [
+  ["training","Training &amp; Onboarding","Your first week, the test, how we work","live"],
+  ["clock","Clock in / out","Coming next","soon"],["checklists","Checklists","Job, tools, DOT","soon"],
+  ["sops","SOPs","How we do every job","partial"],["safety","Safety","PPE, stop-work, incidents","soon"],
+  ["huddle","Team goal","Huddle board","soon"]
+];
+
+const views = {
+home(){
+  return `<div class="hero"><img src="img/logo.jpg" alt="" style="width:100%;max-width:420px;display:block;margin:0 auto 8px"><p style="text-align:center">Everything for your job, in one place.</p></div>
+  <p class="proto">Prototype · updated ${UPDATED} · this link always shows the latest version</p>
+  <div class="grid">${TILES.map(([id,t,s,k])=>`<a class="tile ${k==="live"?"live":k==="soon"?"soon":""}" href="#${id}"><b>${t}</b><span>${s}</span>${k==="soon"?'<span class="tag">Coming soon</span>':''}</a>`).join("")}</div>`;
+},
+training(){
+  const mgr = ["Manager","Owner"].includes($("#role").value);
+  const items = [
+    ["values","Who we are","Mission, TEAM values, our 4 promises"],
+    ["before-day-1","Before your first day","Paperwork to bring, filled out"],
+    ["week-1","Your first week","Day by day"],
+    ["safety-day-1","Day 1 safety basics","20 minutes before the truck"],
+    ["test","The basics test","Day 3 · 25 questions"],
+    ["probation","Your first 60 days","Probation and check-ins"],
+    ["levels","Levels and moving up","Helper → Crew Lead → Leader"],
+    ["handbook","Employee handbook","What it covers"]
+  ];
+  if (mgr) items.push(["trainer","For trainers and managers","How to sign someone off · Zach's build list"]);
+  return `${back()}<h2>Training &amp; Onboarding</h2><p class="proto">Being built now. Updated ${UPDATED}.</p>
+  <div class="card list" style="padding:0">${items.map(([h,t,s])=>`<a href="#${h}"><span>${t}<small>${s}</small></span></a>`).join("")}</div>`;
+},
+values(){
+  const V=[["T","Accountability","Own your work and your decisions. If you make a mistake, say so early, help fix it, and follow through."],
+  ["E","Leadership","Set the example, take initiative, and help the people around you get better. You don't need a title to lead."],
+  ["A","Dependability","Show up ready, do what you said you'd do, and finish the job to our standard. Your crew and your customer should be able to count on you."],
+  ["M","Communication","Give people the information they need before it becomes a problem. Speak clearly, listen, ask questions when something is unclear, and confirm the next step."]];
+  const P=[["Simple","Easy to book, clear price, efficient work, easy payment."],["Transparent","Price approved before we load anything. Any change approved before extra work. Late? Tell them before the window passes."],["Eco-friendly","Donate, recycle or repurpose when practical. Keep hazardous materials out of regular disposal."],["Exceptional service","Same care for one chair as a full cleanout. Protect the property, clean up, walk through with the customer."]];
+  return `${back("training","Training")}<h2>Who we are</h2>
+  <div class="card"><b>What we do.</b> We help people get rid of unwanted items without the stress, from the first call to the final walkthrough.<p><b>Mission.</b> Simple, transparent, and eco-friendly junk removal with exceptional customer service.</p><p style="margin-bottom:0"><b>Vision.</b> Continually grow and improve as individuals, as a team, and as an organization.</p></div>
+  <div class="hero" style="margin:12px 0"><h1 style="font-size:30px">We win and we lose as a team.</h1><p>If one person drops the ball, it affects the whole team. If one person does great work, it helps the whole team. Each person still owns their part.</p></div>
+  <h3>Our TEAM values</h3><div class="card">${V.map(([l,n,t])=>`<div class="val"><i>${l}</i><div><b>${n}</b><br>${t}</div></div>`).join("")}</div>
+  <h3>Our 4 promises to every customer</h3><div class="card">${P.map(([n,t],i)=>`<p style="margin:6px 0"><b>${i+1}. ${n}.</b> ${t}</p>`).join("")}</div>`;
+},
+"before-day-1"(){
+  const L=["W-4 (tax withholding), filled out","I-9 Section 1, filled out and signed","Original ID documents for the I-9 (you choose which, from the list on the form)","Direct deposit form","Emergency contact","Driver's license copy (drivers and crew leads)"];
+  const done=store.get("pre",{});
+  return `${back("training","Training")}<h2>Before your first day</h2>
+  <p>Bring everything <b>already filled out</b>, so you're not sitting on the clock doing paperwork.</p>
+  <div class="card">${L.map((t,i)=>`<label class="ck"><input type="checkbox" data-pre="${i}" ${done[i]?"checked":""}>${t}</label>`).join("")}</div>
+  <p class="proto">Checkmarks are saved on this phone only.</p>`;
+},
+"week-1"(){
+  const W=[["Day 1","Safety basics first (about 20 minutes, signed), get your PPE and shirt, then a full day on the truck.","Crew lead"],
+  ["Day 2","A full day on the truck. Learn as you work: loading, protecting the property, sorting donate / recycle / dump.","Crew lead"],
+  ["Day 3","Classroom: the short handbook, the top SOPs, how to clock in and use checklists, then the 25-question basics test.","Zach"],
+  ["Days 4-5","Back in the field. Your crew lead signs off skills as you show them.","Crew lead"],
+  ["End of week","Management decides together with you if we keep going.","Zach / Jason"]];
+  return `${back("training","Training")}<h2>Your first week</h2>
+  <p>You'll spend two real days in the field <b>before</b> any classroom time. The work is what tells us both if it's a fit.</p>
+  <div class="card">${W.map(([d,t,w])=>`<div class="day"><b>${d}</b><div>${t}<div class="who">With: ${w}</div></div></div>`).join("")}</div>
+  <div class="note">After Days 1 and 2, your crew lead gives Zach a quick check-in on effort, attitude, safety, being on time, and taking direction.</div>`;
+},
+"safety-day-1"(){
+  const S=["Eye protection on with every Sawzall or demo job. Every time.","Gloves and closed-toe work boots on every job.","Lift with your legs, keep it close, and ask for help or use a dolly for heavy or awkward items.","Get out and spot the driver when the truck backs up.","Don't touch chemicals, paint, needles or anything that looks hazardous. Tell the crew lead.","Hurt, even a small cut? Tell your crew lead right away.","Anyone can stop work if something is unsafe. No one gets in trouble for stopping work."];
+  return `${back("training","Training")}<h2>Day 1 safety basics</h2><p>Done with your crew lead before your first job, and signed.</p>
+  <div class="card">${S.map(t=>`<p style="margin:8px 0">• ${t}</p>`).join("")}</div>
+  <p class="proto">Full safety program coming in the Safety section ${D}</p>`;
+},
+test(){
+  const a=store.get("quiz",{}), graded=store.get("graded",false);
+  const right=QUIZ.filter((q,i)=>a[i]===q.k).length;
+  let sec="";
+  const body=QUIZ.map((q,i)=>{const h=q.s!==sec?`<h3>${sec=q.s}</h3>`:"";
+    return h+`<div class="q"><p>${i+1}. ${q.q}</p>${q.o.map((o,j)=>{let c=a[i]===j?"sel":""; if(graded){ if(j===q.k)c="ok"; else if(a[i]===j)c="no"; }
+      return `<button class="opt ${c}" data-q="${i}" data-o="${j}" ${graded?"disabled":""}>${"abc"[j]}) ${o}</button>`}).join("")}</div>`}).join("");
+  const res=graded?`<div class="card"><div class="score">${right} / 25</div><p>${right>=20?"<b>Passed.</b> Nice work. Tell your manager.":"<b>Not yet.</b> You need 20. Review with your crew lead and retake once."}</p><button class="big" id="retake">Start over</button></div>`:"";
+  return `${back("training","Training")}<h2>The basics test</h2><p>25 questions. <b>20 correct to pass.</b> One retake. Taken on Day 3.</p>${res}<div class="card">${body}</div>
+  ${graded?"":`<button class="big" id="grade">Check my answers (${Object.keys(a).length}/25 answered)</button>`}<p class="proto">Practice version ${D}. Zach is finalizing the questions.</p>`;
+},
+probation(){
+  return `${back("training","Training")}<h2>Your first 60 days</h2>
+  <p>Everyone starts with a <b>60-day probation</b>: starting pay, the least responsibility, and always working with a crew lead. If it's not a fit within two months, we part ways.</p>
+  <div class="card"><table><tr><th>By day</th><th>You can…</th></tr>
+  <tr><td><b>30</b></td><td>Do the top SOPs with a crew lead watching. Zero safety violations. 30-day talk with Zach.</td></tr>
+  <tr><td><b>60</b></td><td>Work a full job without reminders. Sort correctly. Protect the property every time. <b>Move up or not a fit.</b></td></tr>
+  <tr><td><b>90</b></td><td>Teach a new helper 3+ SOPs. Ready for the crew lead track if you want it.</td></tr></table></div>
+  <p class="proto">Check-in details ${D}</p>`;
+},
+levels(){
+  const L=[["Helper (new)","Safety and PPE, the top SOPs, greeting customers, the job checklist.","Crew lead + basics test"],["Helper (certified)","Loading, protecting property, sorting, closeout. Probation done.","Crew lead + Zach"],["Crew lead","21+, valid license and insurable driving record, professional, strong with customers. Driving and DOT inspections, pricing from the price sheet, walkthrough and price approval, running the job.","Zach"],["Leader","Runs huddles, coaches, schedules, upholds standards, helps hire.","Jason"]];
+  return `${back("training","Training")}<h2>Levels and moving up</h2><div class="card">${L.map(([n,t,w])=>`<div class="day" style="grid-template-columns:minmax(0,1fr)"><div><b>${n}</b><br>${t}<div class="who">Signed off by: ${w}</div></div></div>`).join("")}</div>
+  <div class="note">How sign-offs work: <b>show it → do it together → do it while watched (3 clean times) → sign off.</b> Nobody does a task alone until it's signed off.</div>`;
+},
+handbook(){
+  const H=["Welcome: who we are","Our standards and what we won't tolerate","Attendance, being on time, calling in","Clocking in and out","Pay, pay periods, 60-day probation","Breaks and meals","Paid sick leave","Safety and PPE","Vehicles and driving","Phones, social media, filming on jobs","Customer property and damage","Discipline and coaching","Leaving the company","Acknowledgment form (signed Day 3)"];
+  return `${back("training","Training")}<h2>Employee handbook</h2><p>Zach is writing it now. Here's what it will cover:</p>
+  <div class="card">${H.map((t,i)=>`<p style="margin:8px 0">${i+1}. ${t}</p>`).join("")}</div>
+  <div class="note"><b>Won't tolerate:</b> dishonesty · unsafe shortcuts · disrespect · repeated no-shows · refusing responsibility.</div>`;
+},
+trainer(){
+  return `${back("training","Training")}<h2>For trainers and managers</h2>
+  <div class="card"><b>Sign-offs:</b> show it → do it together → watched 3 clean times → sign off. Record date, task and trainer in the training log.</div>
+  <h3>Zach's build list</h3><div class="card"><table>
+  <tr><th>Deliverable</th><th>Due</th></tr><tr><td>10 most common tasks, one SOP each (SOP 1 drafted)</td><td>Dec 22</td></tr>
+  <tr><td>Start-of-day and end-of-day procedures</td><td>Dec 22</td></tr><tr><td>Finalize the basics test</td><td>Dec 22</td></tr>
+  <tr><td>Employee handbook, 14 sections</td><td>Jan 2027</td></tr><tr><td>Full training program (Day 1 script, Day 3 agenda, sign-off sheets)</td><td>Jan 2027</td></tr></table></div>
+  <p class="proto">Pay, breaks, sick leave, probation, discipline and leaving sections need attorney or HR review.</p>`;
+},
+sops(){
+  const S=["Price and scope approval","Arrival and walkthrough","Protecting the property","Safe lifting and team carries","Loading and securing the load","Sorting: donate, recycle, dispose, refuse","Job photos and job checklist","Closeout: walkthrough, payment, review","Running late and customer updates","When something goes wrong"];
+  return `${back()}<h2>SOPs</h2><p class="proto">Zach is writing these. Due Dec 22.</p><div class="card list" style="padding:0">${S.map((t,i)=>i===0?`<a href="#sop-1"><span>1. ${t}<small>Draft ready</small></span></a>`:`<a href="#sops" aria-disabled="true"><span>${i+1}. ${t}<small>Coming soon</small></span></a>`).join("")}</div>`;
+},
+"sop-1"(){
+  return `${back("sops","SOPs")}<h2>SOP 1: Price and scope approval ${D}</h2>
+  <div class="hero" style="margin:12px 0"><h1 style="font-size:26px">Nothing goes in the truck until the customer approves the price.</h1></div>
+  <div class="card"><b>Steps</b><ol><li>Walk through with the customer. Confirm what goes and what stays.</li><li>Pick the load size from the price sheet. Add extras: construction debris or logs +20%, single items, specialty items, hot tubs, tires.</li><li>Say the price in one sentence: <i>"This is about a half load, $480. If it takes more or less room, I'll show you before we finish. Want us to go ahead?"</i></li><li>Get a clear yes. Note it in Workiz: size, price, who approved, time.</li><li>Then load.</li></ol></div>
+  <div class="card"><b>If the job grows:</b> stop, re-price, get a yes before touching it. <b>If it's smaller:</b> charge the smaller size and tell them.<br><b>Before payment:</b> show them the loaded truck.</div>
+  <h3>Price sheet</h3><div class="card"><table>
+  <tr><td>Minimum</td><td>$165</td><td>1/2 load</td><td>$480</td></tr><tr><td>1/8 load</td><td>$235</td><td>5/8 load</td><td>$545</td></tr>
+  <tr><td>1/6 load</td><td>$275</td><td>2/3 load</td><td>$595</td></tr><tr><td>1/4 load</td><td>$315</td><td>3/4 load</td><td>$645</td></tr>
+  <tr><td>1/3 load</td><td>$370</td><td>5/6 load</td><td>$695</td></tr><tr><td>3/8 load</td><td>$425</td><td>7/8 load</td><td>$745</td></tr>
+  <tr><td colspan="2"></td><td><b>Full load</b></td><td><b>$895</b></td></tr></table>
+  <p class="proto" style="margin:10px 0 0">Add-ons: overload $85 · single item $125+ · specialty $250+ · tires $15 · hot tubs $450+ · bed loads $200-$800 · construction debris and logs +20%.</p></div>`;
+}
+};
+const soon = id => `${back()}<h2>${(TILES.find(t=>t[0]===id)||[,"Coming soon"])[1]}</h2><div class="card">Coming soon. Training &amp; Onboarding is being built first.</div>`;
+function render(){ const id=(location.hash||"#home").slice(1); const v=views[id]; $("#main").innerHTML = v ? v() : soon(id); window.scrollTo(0,0); }
+document.addEventListener("click",e=>{
+  const o=e.target.closest(".opt"); if(o&&!o.disabled){const a=store.get("quiz",{});a[o.dataset.q]=+o.dataset.o;store.set("quiz",a);const y=window.scrollY;render();window.scrollTo(0,y);return}
+  if(e.target.id==="grade"){store.set("graded",true);render();return}
+  if(e.target.id==="retake"){store.set("quiz",{});store.set("graded",false);render();return}
+});
+document.addEventListener("change",e=>{const c=e.target.closest("[data-pre]");if(c){const d=store.get("pre",{});d[c.dataset.pre]=c.checked;store.set("pre",d)}});
+$("#role").value=store.get("role","Helper");
+$("#role").addEventListener("change",()=>{store.set("role",$("#role").value);render()});
+window.addEventListener("hashchange",render);
+render();
+}
+</script>
+</body>
+</html>
