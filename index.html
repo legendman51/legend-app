@@ -108,6 +108,8 @@ const PRE=["Brakes work (service and parking)","Steering feels right","Lights, t
 const POST=["Brakes","Steering","Lights","Tires","Wheels","Horn","Wipers","Mirrors","Leaks","Emergency equipment","Hitch / trailer (if towed)","Load area emptied and swept","Any new damage? Take photos"];
 const TOOLS=["Dolly","Trash cans (2)","Trash can rollers (2)","Wrecking bar","Dustpan","Sawzall bag: Sawzall, charged batteries, charger, blades","Screw gun bag: screw gun, charged batteries, bits","Metal rake","Leaf rake","Loppers","Pitchfork","Push broom","Regular broom","Snow shovel","Sledgehammer","Screwdrivers, flat and Phillips","Tape measure","Flat bar","WD-40 and wasp spray","Channel locks","Tin snips","Hammers (2)","Box cutters (2) + extra blades","Locking pliers","Earplugs","Safety glasses (2)","Headlamps (2)","Allen wrenches, metric and standard","Crescent wrench","Nail puller / pliers","Voltage tester","Ratchet straps (2) + tow strap (1)","Socket set","Bungee cords","Staple remover","Shoulder dolly","Contractor bags","Gloves: work and nitrile","First aid kit","N95 masks and booties","Respirators (2)","Disinfectant wipes","Leaf blower","Furniture dolly","Safety vests (2)","Hard hats (2)"];
 const TRUCKS=[["White","Isuzu box truck","Front 85 · Rear 85 psi","14,500 lb"],["Blue","Ford F-550","Front 95 · Rear 100 psi","18,000 lb"],["Green","Ford F-550","Front 95 · Rear 100 psi","18,000 lb"],["Gray","Ford F-350","Front 60 · Rear 80 · Spare 80 psi","11,500 lb"],["Black trailer","Liberty dump","80 psi","15,400 lb"],["Green trailer","MAXXED dump","90 psi","14,000 lb"]];
+// Truck Receipts shows only on the private Cloudflare site (not the old public GitHub copy) until go-live.
+const RC_SITE = /pages\.dev$|legendjunkremoval\.com$/.test(location.hostname);
 const isLead = () => ["Crew Lead","Manager","Owner"].includes($("#role").value);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 // Receipt form "Legend - Truck Receipts" (legend-sync/legend_sync/receipts.py). Fill `post` and `entries`
@@ -240,7 +242,7 @@ const views = {
 home(){
   return `<div class="hero"><img src="img/logo.jpg" alt="" style="width:100%;max-width:420px;display:block;margin:0 auto 8px"><p style="text-align:center">Everything for your job, in one place.</p></div>
   <p class="proto">Prototype · updated ${UPDATED} · this link always shows the latest version</p>
-  <div class="grid">${TILES.filter(t=>t[4]!=="lead"||isLead()).map(([id,t,s,k])=>`<a class="tile ${k==="live"?"live":k==="soon"?"soon":""}" href="#${id}"><b>${t}</b><span>${s}</span>${k==="soon"?'<span class="tag">Coming soon</span>':''}</a>`).join("")}</div>`;
+  <div class="grid">${TILES.filter(t=>(t[4]!=="lead"||isLead())&&(t[0]!=="receipts"||RC_SITE)).map(([id,t,s,k])=>`<a class="tile ${k==="live"?"live":k==="soon"?"soon":""}" href="#${id}"><b>${t}</b><span>${s}</span>${k==="soon"?'<span class="tag">Coming soon</span>':''}</a>`).join("")}</div>`;
 },
 training(){
   const mgr = ["Manager","Owner"].includes($("#role").value);
