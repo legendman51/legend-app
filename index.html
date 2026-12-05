@@ -92,7 +92,7 @@ const D = '<span class="d">draft</span>';
 const TILES = [
   ["training","Training &amp; Onboarding","Your first week, the test, how we work","live"],
   ["clock","Clock in / out","Coming next","soon"],["checklists","Trucks &amp; Checklists","Pre-trip, post-trip, tools","live2"],
-  ["sops","SOPs","How we do every job","partial"],["safety","Safety","PPE, stop-work, incidents","soon"],
+  ["pricing","Pricing tool","Build a quote: junk, demo, labor, add-ons","live2"],["sops","SOPs","How we do every job","partial"],["safety","Safety","PPE, stop-work, incidents","soon"],
   ["huddle","Team goal","Huddle board","soon"]
 ];
 
@@ -158,6 +158,60 @@ function ckAct(act,id){
   else if(act==="prev"){ st.step=Math.max(0,st.step-1); delete st.failing; }
   else if(act==="restart"){ st.step=-1; st.r={}; delete st.failing; delete st.rec; }
   store.set(key,st); render();
+}
+
+// ---- Pricing tool. Every price lives here. ✱ = draft number, Jason to confirm.
+const PRICE={
+ loads:[["Minimum",165],["1/8",235],["1/6",275],["1/4",315],["1/3",370],["3/8",425],["1/2",480],["5/8",545],["2/3",595],["3/4",645],["5/6",695],["7/8",745],["Full",895]],
+ overload:85,
+ items:[["Single item (couch, chair, dresser)",125,""],["Mattress or box spring",25,"✱"],["Fridge / freezer / AC (freon)",65,"✱"],["Washer, dryer, stove (no freon)",25,"✱"],["TV or monitor",35,"✱"],["Car or light-truck tire",15,""],["Semi or tractor tire",45,"✱"],["Paint (per gallon, latex only)",10,"✱"],["Propane tank",25,"✱"],["Specialty item (piano, safe, gym set)",250,""],["Hot tub",450,""],["Shed teardown (small)",350,"✱"]],
+ heavy:[["Concrete, brick, dirt, rock, roofing: bed load",200,800]],
+ labor:{rate:65,min:2,note:"per person, per hour"},
+ demo:{rate:85,min:2},
+ up:[["Construction debris or logs","pct",20,""],["Stairs (each flight past the first)","each",25,"✱"],["Long carry (each 50 ft past 100 ft)","each",25,"✱"],["Same-day service","flat",50,"✱"],["After hours / weekend","flat",75,"✱"],["Travel past 25 miles (per mile, one way)","each",2,"✱"],["Disposal at cost (dump receipt)","cost",0,""]],
+ disc:[["None",0],["Senior / military / first responder",10],["Repeat or commercial account",10],["Manager-approved",15]]
+};
+const money=n=>"$"+Math.round(n).toLocaleString();
+function pq(){ return store.get("quote",{load:-1,items:{},heavy:0,lab:{p:2,h:0},demo:{p:2,h:0,loads:-1},up:{},disc:0}) }
+function priceCalc(q){
+  const L=[];
+  if(q.load>=0) L.push([`Junk removal: ${PRICE.loads[q.load][0]} load`,PRICE.loads[q.load][1]]);
+  if(q.over) L.push([`Overload x${q.over}`,q.over*PRICE.overload]);
+  PRICE.items.forEach(([n,p],i)=>{const c=+(q.items[i]||0); if(c) L.push([`${n} x${c}`,c*p])});
+  if(+q.heavy) L.push(["Heavy material bed load",+q.heavy]);
+  if(+q.lab.h){const h=Math.max(+q.lab.h,PRICE.labor.min);L.push([`Labor only: ${q.lab.p} people x ${h} hr`,q.lab.p*h*PRICE.labor.rate])}
+  if(+q.demo.h){const h=Math.max(+q.demo.h,PRICE.demo.min);L.push([`Demolition labor: ${q.demo.p} people x ${h} hr`,q.demo.p*h*PRICE.demo.rate])}
+  if(q.demo.loads>=0) L.push([`Demo debris haul: ${PRICE.loads[q.demo.loads][0]} load`,PRICE.loads[q.demo.loads][1]]);
+  const base=L.reduce((a,x)=>a+x[1],0);
+  PRICE.up.forEach(([n,k,v],i)=>{const c=+(q.up[i]||0); if(!c) return;
+    if(k==="pct") L.push([`${n} (+${v}%)`,(q.load>=0?PRICE.loads[q.load][1]:0)*v/100]);
+    else if(k==="flat") L.push([n,v]); else if(k==="each") L.push([`${n} x${c}`,c*v]); else L.push([n,c])});
+  const sub=L.reduce((a,x)=>a+x[1],0), d=PRICE.disc[q.disc][1], off=Math.round(sub*d/100);
+  if(off) L.push([`Discount: ${PRICE.disc[q.disc][0]} (-${d}%)`,-off]);
+  return {L,total:sub-off,base};
+}
+function priceSummary(){
+  const q=pq(), {L,total}=priceCalc(q);
+  const say=L.length?`"Everything we walked through comes to ${money(total)}. If it takes more or less room, I'll show you before we finish. Want us to go ahead?"`:"";
+  return `<div class="card" style="border:2px solid var(--g)"><div style="display:flex;justify-content:space-between;align-items:baseline"><b>Quote</b><span style="font:700 34px 'Barlow Condensed';color:var(--g)">${money(total)}</span></div>
+  ${L.length?`<table style="width:100%;font-size:14px;margin-top:6px">${L.map(([n,v])=>`<tr><td>${n}</td><td style="text-align:right">${v<0?"-"+money(-v):money(v)}</td></tr>`).join("")}</table><p style="margin:8px 0 0;font-size:14px"><b>Say it:</b> <i>${say}</i></p>`:`<p class="proto" style="margin:6px 0 0">Pick a load size or add items below.</p>`}</div>`;
+}
+function priceView(){
+  const q=pq(), sel=(k,v,opts)=>`<select data-pq="${k}" style="font:16px Barlow;padding:8px;border-radius:10px;border:1px solid var(--line);max-width:60%">${opts.map((o,i)=>`<option value="${o[1]}" ${String(v)===String(o[1])?"selected":""}>${o[0]}</option>`).join("")}</select>`;
+  const num=(k,v,w)=>`<input data-pq="${k}" inputmode="numeric" value="${v||""}" placeholder="0" style="width:${w||70}px;font:18px Barlow;padding:8px;border-radius:10px;border:1px solid var(--line);text-align:center">`;
+  const row=(label,ctl,sub)=>`<label class="ck" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)"><span>${label}${sub?`<br><small class="who">${sub}</small>`:""}</span>${ctl}</label>`;
+  const loadOpts=[["None",-1]].concat(PRICE.loads.map((l,i)=>[`${l[0]} · ${money(l[1])}`,i]));
+  return `${back()}<h2>Pricing tool</h2><p class="proto">Prototype. ✱ = draft price, Jason to confirm. Price is approved by the customer before anything goes in the truck (SOP 1).</p>
+  <div id="pqsum">${priceSummary()}</div>
+  <h3>1. Junk removal</h3><div class="card">${row("Load size",sel("load",q.load,loadOpts))}${row("Overloads",num("over",q.over),`${money(PRICE.overload)} each`)}</div>
+  <h3>2. Items and materials</h3><div class="card">${PRICE.items.map(([n,p,f],i)=>row(`${n} ${f}`,num("items."+i,q.items[i]),`${money(p)}${i===0||i===9||i===10?"+":""} each`)).join("")}
+  ${row("Heavy material bed load",num("heavy",q.heavy,90),`Concrete, dirt, rock, roofing: type the price, ${money(PRICE.heavy[0][1])}-${money(PRICE.heavy[0][2])}`)}</div>
+  <h3>3. Labor only</h3><div class="card">${row("People",num("lab.p",q.lab.p))}${row("Hours",num("lab.h",q.lab.h),`${money(PRICE.labor.rate)} ${PRICE.labor.note} ✱ · ${PRICE.labor.min} hr minimum`)}</div>
+  <h3>4. Demolition</h3><div class="card">${row("People",num("demo.p",q.demo.p))}${row("Hours",num("demo.h",q.demo.h),`${money(PRICE.demo.rate)} per person, per hour ✱ · ${PRICE.demo.min} hr minimum`)}${row("Debris haul",sel("demo.loads",q.demo.loads,loadOpts))}</div>
+  <h3>5. Upcharges</h3><div class="card">${PRICE.up.map(([n,k,v,f],i)=>row(`${n} ${f}`,k==="flat"||k==="pct"?`<input type="checkbox" data-pq="up.${i}" ${q.up[i]?"checked":""} style="width:28px;height:28px">`:num("up."+i,q.up[i],k==="cost"?90:70),k==="pct"?`+${v}% of the load price`:k==="flat"?money(v):k==="cost"?"Type the receipt amount":`${money(v)} each`)).join("")}</div>
+  <h3>6. Discount</h3><div class="card">${row("Discount",sel("disc",q.disc,PRICE.disc.map((d,i)=>[`${d[0]}${d[1]?` (-${d[1]}%)`:""}`,i])))}</div>
+  <button class="opt" data-pqclear style="justify-content:center">Clear and start a new quote</button><div style="height:80px"></div>
+  <a href="#" data-pqtop id="pqbar" style="position:fixed;left:12px;right:12px;bottom:12px;display:flex;justify-content:space-between;align-items:center;padding:12px 18px;border-radius:14px;background:var(--g);color:#fff;text-decoration:none;font:700 24px 'Barlow Condensed';box-shadow:0 4px 14px rgba(0,0,0,.25)"><span>Quote total</span><span id="pqbart">${money(priceCalc(pq()).total)}</span></a>`;
 }
 const views = {
 home(){
@@ -263,6 +317,7 @@ checklists(){
   return `${back()}<h2>Trucks &amp; Checklists</h2><div class="note">${FLEET.uri?"Results go to the office when you finish.":"Prototype: results save on this phone only."} Keep doing Whip Around until Jason says stop.</div>
   <div class="card list" style="padding:0">${items.map(([h,t,s])=>`<a href="#${h}"><span>${t}<small>${s}</small></span></a>`).join("")}</div>`;
 },
+pricing(){ return priceView(); },
 "pre-trip"(){ return ck("pre-trip","Pre-trip inspection","Walk around the truck before you drive. Anything wrong? Tell Zach or Jason before leaving.",PRE); },
 "post-trip"(){ return ck("post-trip","Post-trip inspection","End of the day. Anything wrong goes to Zach and Jason today.",POST); },
 tools(){ return ck("tools","Tool check: start of day","Before the first job. Missing or broken? Tell your crew lead.",TOOLS); },
@@ -303,6 +358,11 @@ document.addEventListener("click",e=>{
   if(e.target.id==="grade"){store.set("graded",true);render();return}
   if(e.target.id==="retake"){store.set("quiz",{});store.set("graded",false);render();return}
 });
+function pqSet(el){const q=pq(),k=el.dataset.pq.split("."),v=el.type==="checkbox"?(el.checked?1:0):(el.tagName==="SELECT"?+el.value:el.value.replace(/[^0-9.]/g,""));
+  if(k.length===1)q[k[0]]=v;else{q[k[0]]=q[k[0]]||{};q[k[0]][k[1]]=v} store.set("quote",q); const s=document.getElementById("pqsum"); if(s)s.innerHTML=priceSummary(); const t=document.getElementById("pqbart"); if(t)t.textContent=money(priceCalc(pq()).total);}
+document.addEventListener("input",e=>{const p=e.target.closest("[data-pq]");if(p){pqSet(p);return}});
+document.addEventListener("change",e=>{const p=e.target.closest("[data-pq]");if(p&&(p.tagName==="SELECT"||p.type==="checkbox"))pqSet(p)});
+document.addEventListener("click",e=>{if(e.target.closest("[data-pqclear]")){store.set("quote",null);render()} if(e.target.closest("[data-pqtop]")){e.preventDefault();window.scrollTo({top:0,behavior:"smooth"})}});
 document.addEventListener("input",e=>{const d=e.target.closest("[data-driver-other]");const o=e.target.closest("[data-odo]");if(!d&&!o)return;
   if(d)store.set("driver",d.value); if(o){const key="ck_"+o.dataset.odo+"_"+today(),st=store.get(key,{step:-1,r:{}});st.odo=o.value.replace(/[^0-9]/g,"");store.set(key,st)}
   const b=document.querySelector('[data-act="start"]'); if(b){const id=b.dataset.id,st=store.get("ck_"+id+"_"+today(),{}),tr=store.get("truck","");const dv=store.get("driver","").trim(),oth=/^tools/.test(id)&&store.get("driverOther",false);const ok=tr&&(oth?dv:DRIVERS.includes(dv))&&(/^tools/.test(id)||isTrailer(tr)||st.odo);b.disabled=!ok;b.style.opacity=ok?1:.5}});
