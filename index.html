@@ -104,6 +104,8 @@ const today=()=>new Date().toLocaleDateString("en-CA");
 // Fleet form (built by legend-sync fleet-setup). Empty = results stay on this phone.
 const FLEET={uri:"https://docs.google.com/forms/d/e/1FAIpQLScS7Deqz4ruyw6ae2dNDGSGtk7d_zrXeyHZsiEF0Tinq9ZSSg/viewform",entries:{Date:1564149165,Check:1613967086,Truck:157556215,Driver:2027250969,Odometer:614750011,Passed:282182299,Failed:1671777763,"Failed items":163008199,Answers:225578264}};
 const isTrailer=t=>/trailer/i.test(t||"");
+// Only drivers do pre-trip and post-trip. Anyone can do the tool check.
+const DRIVERS=["Jason Lasko","Zach Thornton","Brevin Carillo","Camden Davis"];
 function fleetSend(){
   const q=store.get("fleetq",[]); if(!q.length||!FLEET.uri) return;
   const url=FLEET.uri.replace(/viewform.*$/,"formResponse");
@@ -114,16 +116,19 @@ function fleetSend(){
 }
 function ck(id,title,intro,list){
   const key="ck_"+id+"_"+today(), st=store.get(key,{step:-1,r:{}}), n=list.length, truck=store.get("truck",""), driver=store.get("driver","");
-  const odo=!/^tools/.test(id)&&!isTrailer(truck), ready=truck&&driver.trim()&&(!odo||st.odo);
+  const tools=/^tools/.test(id), odo=!tools&&!isTrailer(truck), names=tools?DRIVERS.concat(["Someone else"]):DRIVERS;
+  const other=tools&&store.get("driverOther",false), pick=other?"Someone else":(DRIVERS.includes(driver)?driver:"");
+  const ready=truck&&(other?driver.trim():pick)&&(!odo||st.odo);
   const head=`${back("checklists","Trucks")}<h2>${title}</h2>`;
   const inp="margin-left:auto;border:1px solid var(--line);font:16px Barlow;padding:8px;border-radius:10px;max-width:55%";
   if(st.step<0) return `${head}<p>${intro}</p><p>One item per screen. Look at each one, then tap <b>Pass</b> or <b>Fail</b>.</p>
-    <div class="card"><label class="ck" style="border:0">Your name <input data-driver value="${driver.replace(/"/g,"&quot;")}" placeholder="First and last" style="${inp}"></label>
+    <div class="card"><label class="ck" style="border:0">${tools?"Your name":"Driver"} <select data-driver style="${inp}"><option value="">Pick your name</option>${names.map(d=>`<option ${d===pick?"selected":""}>${d}</option>`).join("")}</select></label>
+    ${other?`<input data-driver-other value="${driver.replace(/"/g,"&quot;")}" placeholder="Type your first and last name" style="width:100%;font:18px Barlow;padding:12px;border-radius:12px;border:1px solid var(--line);margin:4px 0 8px">`:""}
     <label class="ck" style="border:0">Truck <select data-truck style="${inp}"><option value="">Pick a truck</option>${TRUCKS.map(t=>`<option ${t[0]===truck?"selected":""}>${t[0]}</option>`).join("")}</select></label>
-    ${odo?`<label class="ck" style="border:0">Odometer <input data-odo="${id}" inputmode="numeric" value="${st.odo||""}" placeholder="Miles" style="${inp}"></label>`:""}</div>
+    ${odo?`<label for="odo" style="display:block;font-weight:700;margin:10px 0 6px">Odometer (miles)</label><input id="odo" data-odo="${id}" inputmode="numeric" value="${st.odo||""}" placeholder="e.g. 48210" style="width:100%;font:700 34px 'Barlow Condensed';text-align:center;padding:14px;border-radius:14px;border:2px solid var(--g);letter-spacing:2px">`:""}</div>
     <button class="big" data-act="start" data-id="${id}" ${ready?"":"disabled style=\"opacity:.5\""}>Start · ${n} items</button><p class="proto">${today()}</p>`;
   if(st.step>=n){ const fails=list.map((t,i)=>[t,st.r[i]]).filter(x=>x[1]&&x[1].r==="fail");
-    if(!st.rec){ st.rec={id:id+"-"+Date.now(),Date:today(),Check:title,Truck:truck,Driver:driver,Odometer:st.odo||"",Passed:n-fails.length,Failed:fails.length,
+    if(!st.rec){ st.rec={id:id+"-"+Date.now(),Date:today(),Check:title,Truck:truck,Driver:other?driver:pick,Odometer:st.odo||"",Passed:n-fails.length,Failed:fails.length,
       "Failed items":fails.map(([t,x])=>t+(x.note?": "+x.note:"")).join("; "),Answers:JSON.stringify(list.map((t,i)=>[t,(st.r[i]||{}).r==="fail"?"F":"P",(st.r[i]||{}).note||""]))};
       store.set(key,st); store.set("fleetq",store.get("fleetq",[]).concat([st.rec])); setTimeout(fleetSend,0); }
     const sent=store.get("fleetsent",[]).includes(st.rec.id);
@@ -298,10 +303,11 @@ document.addEventListener("click",e=>{
   if(e.target.id==="grade"){store.set("graded",true);render();return}
   if(e.target.id==="retake"){store.set("quiz",{});store.set("graded",false);render();return}
 });
-document.addEventListener("input",e=>{const d=e.target.closest("[data-driver]");const o=e.target.closest("[data-odo]");if(!d&&!o)return;
+document.addEventListener("input",e=>{const d=e.target.closest("[data-driver-other]");const o=e.target.closest("[data-odo]");if(!d&&!o)return;
   if(d)store.set("driver",d.value); if(o){const key="ck_"+o.dataset.odo+"_"+today(),st=store.get(key,{step:-1,r:{}});st.odo=o.value.replace(/[^0-9]/g,"");store.set(key,st)}
-  const b=document.querySelector('[data-act="start"]'); if(b){const id=b.dataset.id,st=store.get("ck_"+id+"_"+today(),{}),tr=store.get("truck","");const ok=tr&&store.get("driver","").trim()&&(/^tools/.test(id)||isTrailer(tr)||st.odo);b.disabled=!ok;b.style.opacity=ok?1:.5}});
-document.addEventListener("change",e=>{const k=e.target.closest("[data-ck]");if(k){const key="ck_"+k.dataset.ck+"_"+today();const d=store.get(key,{});d[k.dataset.i]=k.checked;store.set(key,d);const y=window.scrollY;render();window.scrollTo(0,y);return}const t=e.target.closest("[data-truck]");if(t){store.set("truck",t.value);render();return}const c=e.target.closest("[data-pre]");if(c){const d=store.get("pre",{});d[c.dataset.pre]=c.checked;store.set("pre",d)}});
+  const b=document.querySelector('[data-act="start"]'); if(b){const id=b.dataset.id,st=store.get("ck_"+id+"_"+today(),{}),tr=store.get("truck","");const dv=store.get("driver","").trim(),oth=/^tools/.test(id)&&store.get("driverOther",false);const ok=tr&&(oth?dv:DRIVERS.includes(dv))&&(/^tools/.test(id)||isTrailer(tr)||st.odo);b.disabled=!ok;b.style.opacity=ok?1:.5}});
+document.addEventListener("change",e=>{const k=e.target.closest("[data-ck]");if(k){const key="ck_"+k.dataset.ck+"_"+today();const d=store.get(key,{});d[k.dataset.i]=k.checked;store.set(key,d);const y=window.scrollY;render();window.scrollTo(0,y);return}const dr=e.target.closest("[data-driver]");if(dr){const o=dr.value==="Someone else";store.set("driverOther",o);store.set("driver",o?"":dr.value);render();return}
+  const t=e.target.closest("[data-truck]");if(t){store.set("truck",t.value);render();return}const c=e.target.closest("[data-pre]");if(c){const d=store.get("pre",{});d[c.dataset.pre]=c.checked;store.set("pre",d)}});
 $("#role").value=store.get("role","Helper");
 $("#role").addEventListener("change",()=>{store.set("role",$("#role").value);render()});
 window.addEventListener("hashchange",render);
