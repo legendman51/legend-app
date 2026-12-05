@@ -72,6 +72,14 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{text-align:left;p
 .score{font:700 44px/1 "Barlow Condensed";color:var(--g)}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 @media(prefers-reduced-motion:no-preference){main{animation:in .18s ease-out}@keyframes in{from{opacity:0;transform:translateY(6px)}}}
+.opt.sel{border-color:var(--g);background:light-dark(#e3f2e8,#173523)}
+.fld{display:block;margin:14px 0 4px;font-weight:600}
+.in{width:100%;min-height:48px;font:16px Barlow;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:var(--plaque);color:var(--ink)}
+.money{font:700 34px "Barlow Condensed";text-align:right}
+.types{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.types .opt{margin:0;justify-content:center;font-weight:600}
+.ok-box{border-left:4px solid var(--g);background:light-dark(#e3f2e8,#173523);padding:12px;border-radius:0 12px 12px 0;margin:12px 0}
+.err{color:#c4442f;font-weight:600;margin:6px 0 0}
 </style>
 </head>
 <body>
@@ -92,7 +100,7 @@ const D = '<span class="d">draft</span>';
 const TILES = [
   ["training","Training &amp; Onboarding","Your first week, the test, how we work","live"],
   ["clock","Clock in / out","Coming next","soon"],["checklists","Trucks &amp; Checklists","Pre-trip, post-trip, tools","live2"],
-  ["pricing","Pricing tool","Build a quote: junk, demo, labor, add-ons","live2"],["sops","SOPs","How we do every job","partial"],["safety","Safety","PPE, stop-work, incidents","soon"],
+  ["receipts","Truck Receipts","Dump, recycling, fuel, supplies, rental","live2","lead"],["pricing","Pricing tool","Build a quote: junk, demo, labor, add-ons","live2"],["sops","SOPs","How we do every job","partial"],["safety","Safety","PPE, stop-work, incidents","soon"],
   ["huddle","Team goal","Huddle board","soon"]
 ];
 
@@ -100,6 +108,21 @@ const PRE=["Brakes work (service and parking)","Steering feels right","Lights, t
 const POST=["Brakes","Steering","Lights","Tires","Wheels","Horn","Wipers","Mirrors","Leaks","Emergency equipment","Hitch / trailer (if towed)","Load area emptied and swept","Any new damage? Take photos"];
 const TOOLS=["Dolly","Trash cans (2)","Trash can rollers (2)","Wrecking bar","Dustpan","Sawzall bag: Sawzall, charged batteries, charger, blades","Screw gun bag: screw gun, charged batteries, bits","Metal rake","Leaf rake","Loppers","Pitchfork","Push broom","Regular broom","Snow shovel","Sledgehammer","Screwdrivers, flat and Phillips","Tape measure","Flat bar","WD-40 and wasp spray","Channel locks","Tin snips","Hammers (2)","Box cutters (2) + extra blades","Locking pliers","Earplugs","Safety glasses (2)","Headlamps (2)","Allen wrenches, metric and standard","Crescent wrench","Nail puller / pliers","Voltage tester","Ratchet straps (2) + tow strap (1)","Socket set","Bungee cords","Staple remover","Shoulder dolly","Contractor bags","Gloves: work and nitrile","First aid kit","N95 masks and booties","Respirators (2)","Disinfectant wipes","Leaf blower","Furniture dolly","Safety vests (2)","Hard hats (2)"];
 const TRUCKS=[["White","Isuzu box truck","Front 85 · Rear 85 psi","14,500 lb"],["Blue","Ford F-550","Front 95 · Rear 100 psi","18,000 lb"],["Green","Ford F-550","Front 95 · Rear 100 psi","18,000 lb"],["Gray","Ford F-350","Front 60 · Rear 80 · Spare 80 psi","11,500 lb"],["Black trailer","Liberty dump","80 psi","15,400 lb"],["Green trailer","MAXXED dump","90 psi","14,000 lb"]];
+const isLead = () => ["Crew Lead","Manager","Owner"].includes($("#role").value);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+// Receipt form "Legend - Truck Receipts" (legend-sync/legend_sync/receipts.py). Fill `post` and `entries`
+// from: python -m legend_sync receipts-config   (option text must match the form exactly)
+const RECEIPTS = {
+  view: "https://docs.google.com/forms/d/e/1FAIpQLSfbgBiLL5XV1Bq7dD4SD__cRCUtn2gN3ZmJcGfQ7Ctz3GbLGA/viewform",
+  post: "https://docs.google.com/forms/d/e/1FAIpQLSfbgBiLL5XV1Bq7dD4SD__cRCUtn2gN3ZmJcGfQ7Ctz3GbLGA/formResponse",
+  entries: {lead:1674109498, date:2060971877, truck:1068761052, type:630621160, amount:1081648872, notes:347212773},
+  leads: ["Brevin Carillo","Camden Davis","Zach Thornton","Jason Lasko"],
+  trucks: ["Green Truck","Blue Truck","White Truck","Trailer"],
+  types: ["Dump","Recycling","Fuel","Tools & Supplies","Equipment Rental"],
+  limits: {"Dump":600,"Recycling":500,"Fuel":250,"Tools & Supplies":750,"Equipment Rental":1000}
+};
+const usd = n => "$" + Number(n).toFixed(2);
+let rcDraft = null, rcMsg = "", rcHigh = false;
 const today=()=>new Date().toLocaleDateString("en-CA");
 // Fleet form (built by legend-sync fleet-setup). Empty = results stay on this phone.
 const FLEET={uri:"https://docs.google.com/forms/d/e/1FAIpQLScS7Deqz4ruyw6ae2dNDGSGtk7d_zrXeyHZsiEF0Tinq9ZSSg/viewform",entries:{Date:1564149165,Check:1613967086,Truck:157556215,Driver:2027250969,Odometer:614750011,Passed:282182299,Failed:1671777763,"Failed items":163008199,Answers:225578264}};
@@ -217,7 +240,7 @@ const views = {
 home(){
   return `<div class="hero"><img src="img/logo.jpg" alt="" style="width:100%;max-width:420px;display:block;margin:0 auto 8px"><p style="text-align:center">Everything for your job, in one place.</p></div>
   <p class="proto">Prototype · updated ${UPDATED} · this link always shows the latest version</p>
-  <div class="grid">${TILES.map(([id,t,s,k])=>`<a class="tile ${k==="live"?"live":k==="soon"?"soon":""}" href="#${id}"><b>${t}</b><span>${s}</span>${k==="soon"?'<span class="tag">Coming soon</span>':''}</a>`).join("")}</div>`;
+  <div class="grid">${TILES.filter(t=>t[4]!=="lead"||isLead()).map(([id,t,s,k])=>`<a class="tile ${k==="live"?"live":k==="soon"?"soon":""}" href="#${id}"><b>${t}</b><span>${s}</span>${k==="soon"?'<span class="tag">Coming soon</span>':''}</a>`).join("")}</div>`;
 },
 training(){
   const mgr = ["Manager","Owner"].includes($("#role").value);
@@ -318,6 +341,35 @@ checklists(){
   <div class="card list" style="padding:0">${items.map(([h,t,s])=>`<a href="#${h}"><span>${t}<small>${s}</small></span></a>`).join("")}</div>`;
 },
 pricing(){ return priceView(); },
+receipts(){
+  const last = store.get("rc_last", {});
+  const d = rcDraft || {lead:last.lead||"", truck:last.truck||"", date:today(), type:"", amount:"", notes:""};
+  rcDraft = d;
+  const sel = (id, list, v) => `<select class="in" id="${id}"><option value="">Pick one</option>${list.map(o=>`<option ${o===v?"selected":""}>${esc(o)}</option>`).join("")}</select>`;
+  const sent = store.get("rc_sent", []).slice(0, 8);
+  const msg = rcMsg; rcMsg = "";
+  return `${back()}<h2>Truck Receipts</h2>
+  <p>One entry per receipt, end of every day. Keep the paper receipt in the truck envelope.</p>
+  ${msg}
+  <form class="card" id="rcForm" novalidate>
+    <label class="fld" for="rcLead">Your name</label>${sel("rcLead", RECEIPTS.leads, d.lead)}
+    <label class="fld" for="rcDate">Date the load was hauled / truck was fueled</label>
+    <input class="in" type="date" id="rcDate" value="${esc(d.date)}" max="${today()}">
+    <label class="fld" for="rcTruck">Truck</label>${sel("rcTruck", RECEIPTS.trucks, d.truck)}
+    <span class="fld">Receipt type</span>
+    <div class="types">${RECEIPTS.types.map(t=>`<button type="button" class="opt ${t===d.type?"sel":""}" data-rt="${esc(t)}">${esc(t)}</button>`).join("")}</div>
+    <label class="fld" for="rcAmt">Total on the receipt ($)</label>
+    <input class="in money" id="rcAmt" inputmode="decimal" placeholder="0.00" value="${esc(d.amount)}">
+    <label class="fld" for="rcNotes">Notes (optional)</label>
+    <textarea class="in" id="rcNotes" placeholder="e.g. dumped next morning, 2 loads">${esc(d.notes)}</textarea>
+    <div id="rcErr"></div>
+    <button class="big" id="rcSend" type="submit">${rcHigh ? "Yes, the amount is right. Send it" : "Send receipt"}</button>
+  </form>
+  <div class="note">Dumped the next morning? Use the day you <b>hauled</b> the load.</div>
+  ${sent.length ? `<h3>Sent from this phone</h3><div class="card"><table>${sent.map(r=>`<tr><td style="white-space:nowrap">${esc(r.date.slice(5))}</td><td>${esc(r.truck)}</td><td>${esc(r.type)}</td><td style="text-align:right;white-space:nowrap">${usd(r.amount)}</td></tr>`).join("")}</table></div>` : ""}
+  <p class="proto">Goes into the Legend Profit &amp; Commission sheet within the hour. Wrong entry? Text Jason or Zach. Backup: <a href="${RECEIPTS.view}">open the Google Form</a>.</p>`;
+},
+
 "pre-trip"(){ return ck("pre-trip","Pre-trip inspection","Walk around the truck before you drive. Anything wrong? Tell Zach or Jason before leaving.",PRE); },
 "post-trip"(){ return ck("post-trip","Post-trip inspection","End of the day. Anything wrong goes to Zach and Jason today.",POST); },
 tools(){ return ck("tools","Tool check: start of day","Before the first job. Missing or broken? Tell your crew lead.",TOOLS); },
@@ -354,7 +406,7 @@ const soon = id => `${back()}<h2>${(TILES.find(t=>t[0]===id)||[,"Coming soon"])[
 function render(){ const id=(location.hash||"#home").slice(1); const v=views[id]; $("#main").innerHTML = v ? v() : soon(id); window.scrollTo(0,0); }
 document.addEventListener("click",e=>{
   const ca=e.target.closest("[data-act]"); if(ca&&!ca.disabled){ckAct(ca.dataset.act,ca.dataset.id);return}
-  const o=e.target.closest(".opt"); if(o&&!o.disabled){const a=store.get("quiz",{});a[o.dataset.q]=+o.dataset.o;store.set("quiz",a);const y=window.scrollY;render();window.scrollTo(0,y);return}
+  const o=e.target.closest(".opt"); if(o&&!o.disabled&&o.dataset.q!==undefined){const a=store.get("quiz",{});a[o.dataset.q]=+o.dataset.o;store.set("quiz",a);const y=window.scrollY;render();window.scrollTo(0,y);return}
   if(e.target.id==="grade"){store.set("graded",true);render();return}
   if(e.target.id==="retake"){store.set("quiz",{});store.set("graded",false);render();return}
 });
@@ -368,6 +420,35 @@ document.addEventListener("input",e=>{const d=e.target.closest("[data-driver-oth
   const b=document.querySelector('[data-act="start"]'); if(b){const id=b.dataset.id,st=store.get("ck_"+id+"_"+today(),{}),tr=store.get("truck","");const dv=store.get("driver","").trim(),oth=/^tools/.test(id)&&store.get("driverOther",false);const ok=tr&&(oth?dv:DRIVERS.includes(dv))&&(/^tools/.test(id)||isTrailer(tr)||st.odo);b.disabled=!ok;b.style.opacity=ok?1:.5}});
 document.addEventListener("change",e=>{const k=e.target.closest("[data-ck]");if(k){const key="ck_"+k.dataset.ck+"_"+today();const d=store.get(key,{});d[k.dataset.i]=k.checked;store.set(key,d);const y=window.scrollY;render();window.scrollTo(0,y);return}const dr=e.target.closest("[data-driver]");if(dr){const o=dr.value==="Someone else";store.set("driverOther",o);store.set("driver",o?"":dr.value);render();return}
   const t=e.target.closest("[data-truck]");if(t){store.set("truck",t.value);render();return}const c=e.target.closest("[data-pre]");if(c){const d=store.get("pre",{});d[c.dataset.pre]=c.checked;store.set("pre",d)}});
+function rcRead(){ if(!$("#rcForm")) return; Object.assign(rcDraft,{lead:$("#rcLead").value,date:$("#rcDate").value,truck:$("#rcTruck").value,amount:$("#rcAmt").value.trim(),notes:$("#rcNotes").value.trim()}); }
+document.addEventListener("input",e=>{ if(e.target.closest("#rcForm")){ rcRead(); if(e.target.id==="rcAmt") rcHigh=false; } });
+document.addEventListener("click",e=>{ const b=e.target.closest("[data-rt]"); if(!b) return; rcRead(); rcDraft.type=b.dataset.rt; rcHigh=false; const y=window.scrollY; render(); window.scrollTo(0,y); });
+document.addEventListener("submit", async e=>{
+  if(e.target.id!=="rcForm") return;
+  e.preventDefault(); rcRead();
+  const d=rcDraft, amt=Number(String(d.amount).replace(/[$,]/g,""));
+  const miss=[!d.lead&&"your name",!d.date&&"the date",!d.truck&&"the truck",!d.type&&"the receipt type",!(amt>0)&&"the amount (numbers only)"].filter(Boolean);
+  if(miss.length){ $("#rcErr").innerHTML=`<p class="err">Fill in ${miss.join(", ")}.</p>`; return; }
+  if(d.date>today()){ $("#rcErr").innerHTML=`<p class="err">The date can't be in the future.</p>`; return; }
+  if(amt>(RECEIPTS.limits[d.type]||1000) && !rcHigh){ rcHigh=true; $("#rcErr").innerHTML=`<p class="err">${usd(amt)} is high for ${esc(d.type)}. Check the receipt, then tap again.</p>`; $("#rcSend").textContent="Yes, the amount is right. Send it"; return; }
+  const E=RECEIPTS.entries, btn=$("#rcSend"); btn.disabled=true; btn.textContent="Sending…";
+  let ok=false;
+  if(E){
+    const [y,m,dd]=d.date.split("-"), f=new URLSearchParams();
+    f.set(`entry.${E.lead}`,d.lead); f.set(`entry.${E.date}_year`,y); f.set(`entry.${E.date}_month`,String(+m)); f.set(`entry.${E.date}_day`,String(+dd));
+    f.set(`entry.${E.truck}`,d.truck); f.set(`entry.${E.type}`,d.type); f.set(`entry.${E.amount}`,amt.toFixed(2)); if(d.notes) f.set(`entry.${E.notes}`,d.notes);
+    try{ await fetch(RECEIPTS.post,{method:"POST",mode:"no-cors",body:f}); ok=true; }catch(err){ ok=false; }
+  }
+  if(ok){
+    store.set("rc_last",{lead:d.lead,truck:d.truck});
+    const sent=store.get("rc_sent",[]); sent.unshift({date:d.date,truck:d.truck,type:d.type,amount:amt,at:Date.now()}); store.set("rc_sent",sent.slice(0,30));
+    rcMsg=`<div class="ok-box"><b>Sent.</b> ${esc(d.type)} ${usd(amt)} on ${esc(d.truck)} for ${esc(d.date.slice(5))}. Next receipt?</div>`;
+    rcDraft={lead:d.lead,truck:d.truck,date:d.date,type:"",amount:"",notes:""}; rcHigh=false;
+  } else {
+    rcMsg=`<div class="note"><b>Couldn't send from here.</b> Nothing was saved. Enter it on the <a href="${RECEIPTS.view}">Google receipt form</a> instead: ${esc(d.lead)}, ${esc(d.date)}, ${esc(d.truck)}, ${esc(d.type)}, ${usd(amt)}.</div>`;
+  }
+  render();
+});
 $("#role").value=store.get("role","Helper");
 $("#role").addEventListener("change",()=>{store.set("role",$("#role").value);render()});
 window.addEventListener("hashchange",render);
