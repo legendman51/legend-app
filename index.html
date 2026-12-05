@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#159767">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
-<link rel="icon" type="image/png" href="img/icon-512.png">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="img/icon-512.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Legend Hub">
 <title>Legend Hub</title>
@@ -101,16 +101,37 @@ const POST=["Brakes","Steering","Lights","Tires","Wheels","Horn","Wipers","Mirro
 const TOOLS=["Dolly","Trash cans (2)","Trash can rollers (2)","Wrecking bar","Dustpan","Sawzall bag: Sawzall, charged batteries, charger, blades","Screw gun bag: screw gun, charged batteries, bits","Metal rake","Leaf rake","Loppers","Pitchfork","Push broom","Regular broom","Snow shovel","Sledgehammer","Screwdrivers, flat and Phillips","Tape measure","Flat bar","WD-40 and wasp spray","Channel locks","Tin snips","Hammers (2)","Box cutters (2) + extra blades","Locking pliers","Earplugs","Safety glasses (2)","Headlamps (2)","Allen wrenches, metric and standard","Crescent wrench","Nail puller / pliers","Voltage tester","Ratchet straps (2) + tow strap (1)","Socket set","Bungee cords","Staple remover","Shoulder dolly","Contractor bags","Gloves: work and nitrile","First aid kit","N95 masks and booties","Respirators (2)","Disinfectant wipes","Leaf blower","Furniture dolly","Safety vests (2)","Hard hats (2)"];
 const TRUCKS=[["White","Isuzu box truck","Front 85 · Rear 85 psi","14,500 lb"],["Blue","Ford F-550","Front 95 · Rear 100 psi","18,000 lb"],["Green","Ford F-550","Front 95 · Rear 100 psi","18,000 lb"],["Gray","Ford F-350","Front 60 · Rear 80 · Spare 80 psi","11,500 lb"],["Black trailer","Liberty dump","80 psi","15,400 lb"],["Green trailer","MAXXED dump","90 psi","14,000 lb"]];
 const today=()=>new Date().toLocaleDateString("en-CA");
+// Fleet form (built by legend-sync fleet-setup). Empty = results stay on this phone.
+const FLEET={uri:"",entries:{}};
+const isTrailer=t=>/trailer/i.test(t||"");
+function fleetSend(){
+  const q=store.get("fleetq",[]); if(!q.length||!FLEET.uri) return;
+  const url=FLEET.uri.replace(/viewform.*$/,"formResponse");
+  Promise.all(q.map(rec=>{const b=new URLSearchParams();Object.entries(rec).forEach(([k,v])=>{if(FLEET.entries[k])b.append("entry."+FLEET.entries[k],v)});
+    return fetch(url,{method:"POST",mode:"no-cors",body:b}).then(()=>rec.id)}))
+  .then(ids=>{store.set("fleetq",store.get("fleetq",[]).filter(r=>!ids.includes(r.id)));const s=store.get("fleetsent",[]);store.set("fleetsent",s.concat(ids).slice(-50));if(/^#(pre|post|tools)/.test(location.hash))render()})
+  .catch(()=>{});
+}
 function ck(id,title,intro,list){
-  const key="ck_"+id+"_"+today(), st=store.get(key,{step:-1,r:{}}), n=list.length, truck=store.get("truck","");
+  const key="ck_"+id+"_"+today(), st=store.get(key,{step:-1,r:{}}), n=list.length, truck=store.get("truck",""), driver=store.get("driver","");
+  const odo=!/^tools/.test(id)&&!isTrailer(truck), ready=truck&&driver.trim()&&(!odo||st.odo);
   const head=`${back("checklists","Trucks")}<h2>${title}</h2>`;
+  const inp="margin-left:auto;border:1px solid var(--line);font:16px Barlow;padding:8px;border-radius:10px;max-width:55%";
   if(st.step<0) return `${head}<p>${intro}</p><p>One item per screen. Look at each one, then tap <b>Pass</b> or <b>Fail</b>.</p>
-    <div class="card"><label class="ck" style="border:0">Truck <select data-truck style="margin-left:auto;border:1px solid var(--line)"><option value="">Pick a truck</option>${TRUCKS.map(t=>`<option ${t[0]===truck?"selected":""}>${t[0]}</option>`).join("")}</select></label></div>
-    <button class="big" data-act="start" data-id="${id}" ${truck?"":"disabled style=\"opacity:.5\""}>Start · ${n} items</button><p class="proto">${today()}</p>`;
+    <div class="card"><label class="ck" style="border:0">Your name <input data-driver value="${driver.replace(/"/g,"&quot;")}" placeholder="First and last" style="${inp}"></label>
+    <label class="ck" style="border:0">Truck <select data-truck style="${inp}"><option value="">Pick a truck</option>${TRUCKS.map(t=>`<option ${t[0]===truck?"selected":""}>${t[0]}</option>`).join("")}</select></label>
+    ${odo?`<label class="ck" style="border:0">Odometer <input data-odo="${id}" inputmode="numeric" value="${st.odo||""}" placeholder="Miles" style="${inp}"></label>`:""}</div>
+    <button class="big" data-act="start" data-id="${id}" ${ready?"":"disabled style=\"opacity:.5\""}>Start · ${n} items</button><p class="proto">${today()}</p>`;
   if(st.step>=n){ const fails=list.map((t,i)=>[t,st.r[i]]).filter(x=>x[1]&&x[1].r==="fail");
+    if(!st.rec){ st.rec={id:id+"-"+Date.now(),Date:today(),Check:title,Truck:truck,Driver:driver,Odometer:st.odo||"",Passed:n-fails.length,Failed:fails.length,
+      "Failed items":fails.map(([t,x])=>t+(x.note?": "+x.note:"")).join("; "),Answers:JSON.stringify(list.map((t,i)=>[t,(st.r[i]||{}).r==="fail"?"F":"P",(st.r[i]||{}).note||""]))};
+      store.set(key,st); store.set("fleetq",store.get("fleetq",[]).concat([st.rec])); setTimeout(fleetSend,0); }
+    const sent=store.get("fleetsent",[]).includes(st.rec.id);
+    const sms="sms:?&body="+encodeURIComponent(`${title} ${truck} ${today()} (${driver}) FAILED: ${st.rec["Failed items"]}`);
     return `${head}<div class="card"><div class="score">${n-fails.length} / ${n}</div><p>passed · ${truck} · ${today()}</p></div>
-    ${fails.length?`<h3>Failed: tell Zach and Jason</h3><div class="card">${fails.map(([t,x])=>`<p style="margin:8px 0"><b>${t}</b><br>${x.note||"(no note)"}</p>`).join("")}</div>`:`<div class="note">Everything passed. Nice work.</div>`}
-    <button class="big" data-act="restart" data-id="${id}">Start over</button><p class="proto">Prototype: saved on this phone only.</p>`; }
+    ${fails.length?`<h3>Failed: tell Zach and Jason</h3><div class="card">${fails.map(([t,x])=>`<p style="margin:8px 0"><b>${t}</b><br>${x.note||"(no note)"}</p>`).join("")}</div><a class="big" href="${sms}" style="display:block;text-align:center;text-decoration:none;background:#c4442f">Text Zach and Jason</a>`:`<div class="note">Everything passed. Nice work.</div>`}
+    <p class="proto">${!FLEET.uri?"Prototype: saved on this phone only.":sent?"✓ Sent to the office.":"Sending… if you have no signal it sends next time you open the app."}</p>
+    <button class="opt" data-act="restart" data-id="${id}" style="justify-content:center;margin-top:10px">Start a new one</button>`; }
   const i=st.step, cur=st.r[i]||{}, failing=st.failing===i;
   return `${head}<p class="proto">${truck} · item ${i+1} of ${n}</p>
   <div style="height:8px;background:var(--line);border-radius:99px;overflow:hidden;margin:6px 0 18px"><div style="height:100%;width:${Math.round(i/n*100)}%;background:var(--g)"></div></div>
@@ -130,7 +151,7 @@ function ckAct(act,id){
   else if(act==="cancelfail") delete st.failing;
   else if(act==="savefail"){ st.r[st.step]={r:"fail",note:(document.getElementById("note")||{}).value||""}; delete st.failing; st.step++; }
   else if(act==="prev"){ st.step=Math.max(0,st.step-1); delete st.failing; }
-  else if(act==="restart"){ st.step=-1; st.r={}; delete st.failing; }
+  else if(act==="restart"){ st.step=-1; st.r={}; delete st.failing; delete st.rec; }
   store.set(key,st); render();
 }
 const views = {
@@ -233,13 +254,14 @@ trainer(){
   <p class="proto">Pay, breaks, sick leave, probation, discipline and leaving sections need attorney or HR review.</p>`;
 },
 checklists(){
-  const items=[["pre-trip","Pre-trip inspection","Before driving, every day"],["tools","Tool check","Start and end of every day · 46 items"],["post-trip","Post-trip inspection","End of every day"],["trucks","Our trucks","Tire pressure and weight ratings"],["maintenance","Maintenance schedule","Oil, tires, zerks, annual"]];
-  return `${back()}<h2>Trucks &amp; Checklists</h2><div class="note">Prototype: results save on this phone only. Keep doing Whip Around until the real forms go live.</div>
+  const items=[["pre-trip","Pre-trip inspection","Before driving, every day"],["tools","Tool check: start of day","46 items"],["tools-end","Tool check: end of day","46 items"],["post-trip","Post-trip inspection","End of every day"],["trucks","Our trucks","Tire pressure and weight ratings"],["maintenance","Maintenance schedule","Oil, tires, zerks, annual"]];
+  return `${back()}<h2>Trucks &amp; Checklists</h2><div class="note">${FLEET.uri?"Results go to the office when you finish.":"Prototype: results save on this phone only."} Keep doing Whip Around until Jason says stop.</div>
   <div class="card list" style="padding:0">${items.map(([h,t,s])=>`<a href="#${h}"><span>${t}<small>${s}</small></span></a>`).join("")}</div>`;
 },
 "pre-trip"(){ return ck("pre-trip","Pre-trip inspection","Walk around the truck before you drive. Anything wrong? Tell Zach or Jason before leaving.",PRE); },
 "post-trip"(){ return ck("post-trip","Post-trip inspection","End of the day. Anything wrong goes to Zach and Jason today.",POST); },
-tools(){ return ck("tools","Tool check","Start and end of every day. Missing or broken? Tell your crew lead.",TOOLS); },
+tools(){ return ck("tools","Tool check: start of day","Before the first job. Missing or broken? Tell your crew lead.",TOOLS); },
+"tools-end"(){ return ck("tools-end","Tool check: end of day","After the last job. Missing or broken? Tell your crew lead.",TOOLS); },
 trucks(){
   return `${back("checklists","Trucks")}<h2>Our trucks</h2><p class="proto">Cold tire pressure from each door sticker. Never go over the max on the tire.</p>
   <div class="card"><table><tr><th>Truck</th><th>Tire pressure (cold)</th><th>Max weight</th></tr>${TRUCKS.map(t=>`<tr><td><b>${t[0]}</b><br><span class="who">${t[1]}</span></td><td>${t[2]}</td><td>${t[3]}</td></tr>`).join("")}</table></div>
@@ -276,10 +298,14 @@ document.addEventListener("click",e=>{
   if(e.target.id==="grade"){store.set("graded",true);render();return}
   if(e.target.id==="retake"){store.set("quiz",{});store.set("graded",false);render();return}
 });
+document.addEventListener("input",e=>{const d=e.target.closest("[data-driver]");const o=e.target.closest("[data-odo]");if(!d&&!o)return;
+  if(d)store.set("driver",d.value); if(o){const key="ck_"+o.dataset.odo+"_"+today(),st=store.get(key,{step:-1,r:{}});st.odo=o.value.replace(/[^0-9]/g,"");store.set(key,st)}
+  const b=document.querySelector('[data-act="start"]'); if(b){const id=b.dataset.id,st=store.get("ck_"+id+"_"+today(),{}),tr=store.get("truck","");const ok=tr&&store.get("driver","").trim()&&(/^tools/.test(id)||isTrailer(tr)||st.odo);b.disabled=!ok;b.style.opacity=ok?1:.5}});
 document.addEventListener("change",e=>{const k=e.target.closest("[data-ck]");if(k){const key="ck_"+k.dataset.ck+"_"+today();const d=store.get(key,{});d[k.dataset.i]=k.checked;store.set(key,d);const y=window.scrollY;render();window.scrollTo(0,y);return}const t=e.target.closest("[data-truck]");if(t){store.set("truck",t.value);render();return}const c=e.target.closest("[data-pre]");if(c){const d=store.get("pre",{});d[c.dataset.pre]=c.checked;store.set("pre",d)}});
 $("#role").value=store.get("role","Helper");
 $("#role").addEventListener("change",()=>{store.set("role",$("#role").value);render()});
 window.addEventListener("hashchange",render);
+window.addEventListener("online",fleetSend); fleetSend();
 render();
 }
 </script>
