@@ -102,12 +102,36 @@ const TOOLS=["Dolly","Trash cans (2)","Trash can rollers (2)","Wrecking bar","Du
 const TRUCKS=[["White","Isuzu box truck","Front 85 · Rear 85 psi","14,500 lb"],["Blue","Ford F-550","Front 95 · Rear 100 psi","18,000 lb"],["Green","Ford F-550","Front 95 · Rear 100 psi","18,000 lb"],["Gray","Ford F-350","Front 60 · Rear 80 · Spare 80 psi","11,500 lb"],["Black trailer","Liberty dump","80 psi","15,400 lb"],["Green trailer","MAXXED dump","90 psi","14,000 lb"]];
 const today=()=>new Date().toLocaleDateString("en-CA");
 function ck(id,title,intro,list){
-  const truck=store.get("truck",""), d=store.get("ck_"+id+"_"+today(),{});
-  const done=list.filter((_,i)=>d[i]).length;
-  return `${back("checklists","Trucks")}<h2>${title}</h2><p>${intro}</p>
-  <label class="ck" style="border:0">Truck <select data-truck style="margin-left:auto;border:1px solid var(--line)"><option value="">Pick a truck</option>${TRUCKS.map(t=>`<option ${t[0]===truck?"selected":""}>${t[0]}</option>`).join("")}</select></label>
-  <p class="proto">${done} of ${list.length} checked · ${today()}</p>
-  <div class="card">${list.map((t,i)=>`<label class="ck"><input type="checkbox" data-ck="${id}" data-i="${i}" ${d[i]?"checked":""}>${t}</label>`).join("")}</div>`;
+  const key="ck_"+id+"_"+today(), st=store.get(key,{step:-1,r:{}}), n=list.length, truck=store.get("truck","");
+  const head=`${back("checklists","Trucks")}<h2>${title}</h2>`;
+  if(st.step<0) return `${head}<p>${intro}</p><p>One item per screen. Look at each one, then tap <b>Pass</b> or <b>Fail</b>.</p>
+    <div class="card"><label class="ck" style="border:0">Truck <select data-truck style="margin-left:auto;border:1px solid var(--line)"><option value="">Pick a truck</option>${TRUCKS.map(t=>`<option ${t[0]===truck?"selected":""}>${t[0]}</option>`).join("")}</select></label></div>
+    <button class="big" data-act="start" data-id="${id}" ${truck?"":"disabled style=\"opacity:.5\""}>Start · ${n} items</button><p class="proto">${today()}</p>`;
+  if(st.step>=n){ const fails=list.map((t,i)=>[t,st.r[i]]).filter(x=>x[1]&&x[1].r==="fail");
+    return `${head}<div class="card"><div class="score">${n-fails.length} / ${n}</div><p>passed · ${truck} · ${today()}</p></div>
+    ${fails.length?`<h3>Failed: tell Zach and Jason</h3><div class="card">${fails.map(([t,x])=>`<p style="margin:8px 0"><b>${t}</b><br>${x.note||"(no note)"}</p>`).join("")}</div>`:`<div class="note">Everything passed. Nice work.</div>`}
+    <button class="big" data-act="restart" data-id="${id}">Start over</button><p class="proto">Prototype: saved on this phone only.</p>`; }
+  const i=st.step, cur=st.r[i]||{}, failing=st.failing===i;
+  return `${head}<p class="proto">${truck} · item ${i+1} of ${n}</p>
+  <div style="height:8px;background:var(--line);border-radius:99px;overflow:hidden;margin:6px 0 18px"><div style="height:100%;width:${Math.round(i/n*100)}%;background:var(--g)"></div></div>
+  <div class="card" style="min-height:180px;display:flex;align-items:center;justify-content:center;text-align:center"><div style="font:700 30px/1.15 'Barlow Condensed'">${list[i]}</div></div>
+  ${failing?`<label for="note" style="font-weight:600">What's wrong?</label><textarea id="note" rows="3" style="width:100%;font:16px Barlow;padding:10px;border-radius:12px;border:1px solid var(--line);margin-top:6px">${cur.note||""}</textarea>
+    <button class="big" data-act="savefail" data-id="${id}" style="background:#c4442f">Save as Fail and continue</button>
+    <button class="opt" data-act="cancelfail" data-id="${id}" style="justify-content:center;margin-top:10px">Cancel</button>`
+  :`<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><button class="big" data-act="pass" data-id="${id}" style="min-height:72px;font-size:26px${cur.r==="pass"?";outline:3px solid var(--acc)":""}">Pass</button>
+    <button class="big" data-act="fail" data-id="${id}" style="min-height:72px;font-size:26px;background:#c4442f${cur.r==="fail"?";outline:3px solid var(--acc)":""}">Fail</button></div>
+    ${i>0?`<button class="opt" data-act="prev" data-id="${id}" style="justify-content:center;margin-top:14px">‹ Back to item ${i}</button>`:""}`}`;
+}
+function ckAct(act,id){
+  const key="ck_"+id+"_"+today(), st=store.get(key,{step:-1,r:{}});
+  if(act==="start") st.step=0;
+  else if(act==="pass"){ st.r[st.step]={r:"pass"}; st.step++; }
+  else if(act==="fail") st.failing=st.step;
+  else if(act==="cancelfail") delete st.failing;
+  else if(act==="savefail"){ st.r[st.step]={r:"fail",note:(document.getElementById("note")||{}).value||""}; delete st.failing; st.step++; }
+  else if(act==="prev"){ st.step=Math.max(0,st.step-1); delete st.failing; }
+  else if(act==="restart"){ st.step=-1; st.r={}; delete st.failing; }
+  store.set(key,st); render();
 }
 const views = {
 home(){
@@ -210,7 +234,7 @@ trainer(){
 },
 checklists(){
   const items=[["pre-trip","Pre-trip inspection","Before driving, every day"],["tools","Tool check","Start and end of every day · 46 items"],["post-trip","Post-trip inspection","End of every day"],["trucks","Our trucks","Tire pressure and weight ratings"],["maintenance","Maintenance schedule","Oil, tires, zerks, annual"]];
-  return `${back()}<h2>Trucks &amp; Checklists</h2><div class="note">Prototype: checkmarks save on this phone only. Keep doing Whip Around until the real forms go live.</div>
+  return `${back()}<h2>Trucks &amp; Checklists</h2><div class="note">Prototype: results save on this phone only. Keep doing Whip Around until the real forms go live.</div>
   <div class="card list" style="padding:0">${items.map(([h,t,s])=>`<a href="#${h}"><span>${t}<small>${s}</small></span></a>`).join("")}</div>`;
 },
 "pre-trip"(){ return ck("pre-trip","Pre-trip inspection","Walk around the truck before you drive. Anything wrong? Tell Zach or Jason before leaving.",PRE); },
@@ -247,11 +271,12 @@ sops(){
 const soon = id => `${back()}<h2>${(TILES.find(t=>t[0]===id)||[,"Coming soon"])[1]}</h2><div class="card">Coming soon. Training &amp; Onboarding is being built first.</div>`;
 function render(){ const id=(location.hash||"#home").slice(1); const v=views[id]; $("#main").innerHTML = v ? v() : soon(id); window.scrollTo(0,0); }
 document.addEventListener("click",e=>{
+  const ca=e.target.closest("[data-act]"); if(ca&&!ca.disabled){ckAct(ca.dataset.act,ca.dataset.id);return}
   const o=e.target.closest(".opt"); if(o&&!o.disabled){const a=store.get("quiz",{});a[o.dataset.q]=+o.dataset.o;store.set("quiz",a);const y=window.scrollY;render();window.scrollTo(0,y);return}
   if(e.target.id==="grade"){store.set("graded",true);render();return}
   if(e.target.id==="retake"){store.set("quiz",{});store.set("graded",false);render();return}
 });
-document.addEventListener("change",e=>{const k=e.target.closest("[data-ck]");if(k){const key="ck_"+k.dataset.ck+"_"+today();const d=store.get(key,{});d[k.dataset.i]=k.checked;store.set(key,d);const y=window.scrollY;render();window.scrollTo(0,y);return}const t=e.target.closest("[data-truck]");if(t){store.set("truck",t.value);return}const c=e.target.closest("[data-pre]");if(c){const d=store.get("pre",{});d[c.dataset.pre]=c.checked;store.set("pre",d)}});
+document.addEventListener("change",e=>{const k=e.target.closest("[data-ck]");if(k){const key="ck_"+k.dataset.ck+"_"+today();const d=store.get(key,{});d[k.dataset.i]=k.checked;store.set(key,d);const y=window.scrollY;render();window.scrollTo(0,y);return}const t=e.target.closest("[data-truck]");if(t){store.set("truck",t.value);render();return}const c=e.target.closest("[data-pre]");if(c){const d=store.get("pre",{});d[c.dataset.pre]=c.checked;store.set("pre",d)}});
 $("#role").value=store.get("role","Helper");
 $("#role").addEventListener("change",()=>{store.set("role",$("#role").value);render()});
 window.addEventListener("hashchange",render);
