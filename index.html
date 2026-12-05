@@ -83,7 +83,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 <script>
 {
 const QUIZ = [{"s": "Safety", "q": "When must you wear eye protection?", "o": ["Any time using a Sawzall or doing demo work", "When the customer asks", "Only on big jobs"], "k": 0}, {"s": "Safety", "q": "The safe way to lift something heavy is:", "o": ["Lift fast to get it over with", "Bend your knees, keep it close, lift with your legs", "Bend at the waist"], "k": 1}, {"s": "Safety", "q": "An item is too heavy or awkward to lift alone. You:", "o": ["Ask for help or use a dolly", "Drag it", "Try anyway"], "k": 0}, {"s": "Safety", "q": "You get hurt on the job, even a small cut. You:", "o": ["Keep working and say nothing", "Tell your crew lead right away", "Tell someone at the end of the week"], "k": 1}, {"s": "Safety", "q": "You find something that looks like chemicals, paint or a needle. You:", "o": ["Don't touch it; tell the crew lead", "Throw it in the customer's trash", "Toss it in the truck"], "k": 0}, {"s": "Safety", "q": "Gloves and closed-toe work boots are required:", "o": ["Optional", "Every job", "Only for demo"], "k": 1}, {"s": "Safety", "q": "Before backing up the truck, a helper should:", "o": ["Yell from the back", "Stay in the cab", "Get out and spot the driver"], "k": 2}, {"s": "Safety", "q": "Loads must be secured with straps or a tarp because:", "o": ["It looks good", "Unsecured loads are dangerous and illegal", "The customer likes it"], "k": 1}, {"s": "Showing up and standards", "q": "Your shift starts at 7:30. You should arrive by:", "o": ["7:20, ready to go", "7:30", "7:45"], "k": 0}, {"s": "Showing up and standards", "q": "You're going to be late or can't make it. You:", "o": ["Call your manager as early as possible", "Text a friend on the crew", "Just don't show up"], "k": 0}, {"s": "Showing up and standards", "q": "Which of these will get you let go?", "o": ["Asking questions", "Dishonesty, unsafe shortcuts, disrespect, or repeated no-shows", "Taking your lunch break"], "k": 1}, {"s": "Showing up and standards", "q": "Using your phone for personal stuff while working with a customer is:", "o": ["Fine", "OK if it's quick", "Not OK"], "k": 2}, {"s": "Showing up and standards", "q": "How you clock in and out:", "o": ["Use the Legend hub / Workiz every shift", "Write it on paper", "Tell the crew lead"], "k": 0}, {"s": "Customers", "q": "When you arrive at a home, you:", "o": ["Greet the customer, introduce yourself, wait for the walkthrough", "Wait in the truck", "Start grabbing stuff"], "k": 0}, {"s": "Customers", "q": "Before taking an item, you must:", "o": ["Guess", "Confirm with the crew lead or customer that it's going", "Take everything near the pile"], "k": 1}, {"s": "Customers", "q": "To protect the customer's home, we:", "o": ["Move fast", "Watch doorways, walls and floors, and use blankets/runners when needed", "Let the customer worry about it"], "k": 1}, {"s": "Customers", "q": "A customer asks a price question you don't know. You:", "o": ["Ignore it", "Make up a number", "Say \"Let me get my crew lead\""], "k": 2}, {"s": "Customers", "q": "When we finish, the work area should be:", "o": ["Mostly clear", "However it ends up", "Swept and cleaner than we found it"], "k": 2}, {"s": "Customers", "q": "At closeout, we ask every happy customer for:", "o": ["A review", "A tip", "Nothing"], "k": 0}, {"s": "Job basics", "q": "Items in good condition should be:", "o": ["Dumped", "Kept by the crew", "Set aside for donation per the SOP"], "k": 2}, {"s": "Job basics", "q": "You break or damage something at a job. You:", "o": ["Tell the crew lead immediately", "Hide it", "Tell the customer it was already like that"], "k": 0}, {"s": "Job basics", "q": "How should a truck be loaded?", "o": ["However it fits", "Light items on the bottom", "Heavy, flat items low and forward; fill gaps; light items on top"], "k": 2}, {"s": "Job basics", "q": "The job checklist in Workiz/hub is:", "o": ["Only for the crew lead", "Optional", "Completed by helpers on every job"], "k": 2}, {"s": "Job basics", "q": "Before/after photos are taken:", "o": ["Never", "Only if the job is big", "On every job, following the photo rules: no faces, house numbers or plates"], "k": 2}, {"s": "Job basics", "q": "If you're not sure how to do something, the right move is:", "o": ["Guess", "Check the SOP in the hub or ask your crew lead", "Wait until someone notices"], "k": 1}];
-const UPDATED = "Dec 4, 2026 (logo added)";
+const UPDATED = "Dec 5, 2026";
 const $ = s => document.querySelector(s);
 const store = { get(k,d){ try{ return JSON.parse(localStorage.getItem("lh2_"+k)) ?? d }catch(e){ return d } }, set(k,v){ try{ localStorage.setItem("lh2_"+k, JSON.stringify(v)) }catch(e){} } };
 const back = (to="home", label="Home") => `<a class="back" href="#${to}">‹ ${label}</a>`;
@@ -91,11 +91,24 @@ const D = '<span class="d">draft</span>';
 
 const TILES = [
   ["training","Training &amp; Onboarding","Your first week, the test, how we work","live"],
-  ["clock","Clock in / out","Coming next","soon"],["checklists","Checklists","Job, tools, DOT","soon"],
+  ["clock","Clock in / out","Coming next","soon"],["checklists","Trucks &amp; Checklists","Pre-trip, post-trip, tools","live2"],
   ["sops","SOPs","How we do every job","partial"],["safety","Safety","PPE, stop-work, incidents","soon"],
   ["huddle","Team goal","Huddle board","soon"]
 ];
 
+const PRE=["Brakes work (service and parking)","Steering feels right","Lights, turn signals, reflectors","Tires: look at all of them, no low or damaged tires","Wheels: lug nuts tight","Horn","Wipers and washer fluid","Mirrors clean and set","Oil, coolant, fluids: no leaks","Fire extinguisher charged + 3 warning triangles","Registration, insurance card, inspection proof in the cab","Hitch, chains and lights (if towing)","Straps and tarp ready, bed or box clear","Last report's problems fixed"];
+const POST=["Brakes","Steering","Lights","Tires","Wheels","Horn","Wipers","Mirrors","Leaks","Emergency equipment","Hitch / trailer (if towed)","Load area emptied and swept","Any new damage? Take photos"];
+const TOOLS=["Dolly","Trash cans (2)","Trash can rollers (2)","Wrecking bar","Dustpan","Sawzall bag: Sawzall, charged batteries, charger, blades","Screw gun bag: screw gun, charged batteries, bits","Metal rake","Leaf rake","Loppers","Pitchfork","Push broom","Regular broom","Snow shovel","Sledgehammer","Screwdrivers, flat and Phillips","Tape measure","Flat bar","WD-40 and wasp spray","Channel locks","Tin snips","Hammers (2)","Box cutters (2) + extra blades","Locking pliers","Earplugs","Safety glasses (2)","Headlamps (2)","Allen wrenches, metric and standard","Crescent wrench","Nail puller / pliers","Voltage tester","Ratchet straps (2) + tow strap (1)","Socket set","Bungee cords","Staple remover","Shoulder dolly","Contractor bags","Gloves: work and nitrile","First aid kit","N95 masks and booties","Respirators (2)","Disinfectant wipes","Leaf blower","Furniture dolly","Safety vests (2)","Hard hats (2)"];
+const TRUCKS=[["White","Isuzu box truck","Front 85 · Rear 85 psi","14,500 lb"],["Blue","Ford F-550","Front 95 · Rear 100 psi","18,000 lb"],["Green","Ford F-550","Front 95 · Rear 100 psi","18,000 lb"],["Gray","Ford F-350","Front 60 · Rear 80 · Spare 80 psi","11,500 lb"],["Black trailer","Liberty dump","80 psi","15,400 lb"],["Green trailer","MAXXED dump","90 psi","14,000 lb"]];
+const today=()=>new Date().toLocaleDateString("en-CA");
+function ck(id,title,intro,list){
+  const truck=store.get("truck",""), d=store.get("ck_"+id+"_"+today(),{});
+  const done=list.filter((_,i)=>d[i]).length;
+  return `${back("checklists","Trucks")}<h2>${title}</h2><p>${intro}</p>
+  <label class="ck" style="border:0">Truck <select data-truck style="margin-left:auto;border:1px solid var(--line)"><option value="">Pick a truck</option>${TRUCKS.map(t=>`<option ${t[0]===truck?"selected":""}>${t[0]}</option>`).join("")}</select></label>
+  <p class="proto">${done} of ${list.length} checked · ${today()}</p>
+  <div class="card">${list.map((t,i)=>`<label class="ck"><input type="checkbox" data-ck="${id}" data-i="${i}" ${d[i]?"checked":""}>${t}</label>`).join("")}</div>`;
+}
 const views = {
 home(){
   return `<div class="hero"><img src="img/logo.jpg" alt="" style="width:100%;max-width:420px;display:block;margin:0 auto 8px"><p style="text-align:center">Everything for your job, in one place.</p></div>
@@ -195,6 +208,25 @@ trainer(){
   <tr><td>Employee handbook, 14 sections</td><td>Jan 2027</td></tr><tr><td>Full training program (Day 1 script, Day 3 agenda, sign-off sheets)</td><td>Jan 2027</td></tr></table></div>
   <p class="proto">Pay, breaks, sick leave, probation, discipline and leaving sections need attorney or HR review.</p>`;
 },
+checklists(){
+  const items=[["pre-trip","Pre-trip inspection","Before driving, every day"],["tools","Tool check","Start and end of every day · 46 items"],["post-trip","Post-trip inspection","End of every day"],["trucks","Our trucks","Tire pressure and weight ratings"],["maintenance","Maintenance schedule","Oil, tires, zerks, annual"]];
+  return `${back()}<h2>Trucks &amp; Checklists</h2><div class="note">Prototype: checkmarks save on this phone only. Keep doing Whip Around until the real forms go live.</div>
+  <div class="card list" style="padding:0">${items.map(([h,t,s])=>`<a href="#${h}"><span>${t}<small>${s}</small></span></a>`).join("")}</div>`;
+},
+"pre-trip"(){ return ck("pre-trip","Pre-trip inspection","Walk around the truck before you drive. Anything wrong? Tell Zach or Jason before leaving.",PRE); },
+"post-trip"(){ return ck("post-trip","Post-trip inspection","End of the day. Anything wrong goes to Zach and Jason today.",POST); },
+tools(){ return ck("tools","Tool check","Start and end of every day. Missing or broken? Tell your crew lead.",TOOLS); },
+trucks(){
+  return `${back("checklists","Trucks")}<h2>Our trucks</h2><p class="proto">Cold tire pressure from each door sticker. Never go over the max on the tire.</p>
+  <div class="card"><table><tr><th>Truck</th><th>Tire pressure (cold)</th><th>Max weight</th></tr>${TRUCKS.map(t=>`<tr><td><b>${t[0]}</b><br><span class="who">${t[1]}</span></td><td>${t[2]}</td><td>${t[3]}</td></tr>`).join("")}</table></div>
+  <div class="note">Towing: check with Jason before hooking any trailer to Blue or Green.</div>`;
+},
+maintenance(){
+  return `${back("checklists","Trucks")}<h2>Maintenance schedule</h2><div class="card"><table>
+  <tr><th>What</th><th>How often</th></tr><tr><td>Oil change (photo)</td><td>Every 5,000 miles</td></tr>
+  <tr><td>Tire pressure: look</td><td>Every day, pre- and post-trip</td></tr><tr><td>Tire pressure: gauge</td><td>Weekly</td></tr>
+  <tr><td>Grease zerks (photo)</td><td>Every 2 months</td></tr><tr><td>DOT annual inspection</td><td>Every 12 months</td></tr></table></div>`;
+},
 sops(){
   const S=["Price and scope approval","Arrival and walkthrough","Protecting the property","Safe lifting and team carries","Loading and securing the load","Sorting: donate, recycle, dispose, refuse","Job photos and job checklist","Closeout: walkthrough, payment, review","Running late and customer updates","When something goes wrong"];
   return `${back()}<h2>SOPs</h2><p class="proto">Zach is writing these. Due Dec 22.</p><div class="card list" style="padding:0">${S.map((t,i)=>i===0?`<a href="#sop-1"><span>1. ${t}<small>Draft ready</small></span></a>`:`<a href="#sops" aria-disabled="true"><span>${i+1}. ${t}<small>Coming soon</small></span></a>`).join("")}</div>`;
@@ -219,7 +251,7 @@ document.addEventListener("click",e=>{
   if(e.target.id==="grade"){store.set("graded",true);render();return}
   if(e.target.id==="retake"){store.set("quiz",{});store.set("graded",false);render();return}
 });
-document.addEventListener("change",e=>{const c=e.target.closest("[data-pre]");if(c){const d=store.get("pre",{});d[c.dataset.pre]=c.checked;store.set("pre",d)}});
+document.addEventListener("change",e=>{const k=e.target.closest("[data-ck]");if(k){const key="ck_"+k.dataset.ck+"_"+today();const d=store.get(key,{});d[k.dataset.i]=k.checked;store.set(key,d);const y=window.scrollY;render();window.scrollTo(0,y);return}const t=e.target.closest("[data-truck]");if(t){store.set("truck",t.value);return}const c=e.target.closest("[data-pre]");if(c){const d=store.get("pre",{});d[c.dataset.pre]=c.checked;store.set("pre",d)}});
 $("#role").value=store.get("role","Helper");
 $("#role").addEventListener("change",()=>{store.set("role",$("#role").value);render()});
 window.addEventListener("hashchange",render);
