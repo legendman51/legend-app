@@ -91,7 +91,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 <script>
 {
 const QUIZ = [{"s": "Safety", "q": "When must you wear eye protection?", "o": ["Any time using a Sawzall or doing demo work", "When the customer asks", "Only on big jobs"], "k": 0}, {"s": "Safety", "q": "The safe way to lift something heavy is:", "o": ["Lift fast to get it over with", "Bend your knees, keep it close, lift with your legs", "Bend at the waist"], "k": 1}, {"s": "Safety", "q": "An item is too heavy or awkward to lift alone. You:", "o": ["Ask for help or use a dolly", "Drag it", "Try anyway"], "k": 0}, {"s": "Safety", "q": "You get hurt on the job, even a small cut. You:", "o": ["Keep working and say nothing", "Tell your crew lead right away", "Tell someone at the end of the week"], "k": 1}, {"s": "Safety", "q": "You find something that looks like chemicals, paint or a needle. You:", "o": ["Don't touch it; tell the crew lead", "Throw it in the customer's trash", "Toss it in the truck"], "k": 0}, {"s": "Safety", "q": "Gloves and closed-toe work boots are required:", "o": ["Optional", "Every job", "Only for demo"], "k": 1}, {"s": "Safety", "q": "Before backing up the truck, a helper should:", "o": ["Yell from the back", "Stay in the cab", "Get out and spot the driver"], "k": 2}, {"s": "Safety", "q": "Loads must be secured with straps or a tarp because:", "o": ["It looks good", "Unsecured loads are dangerous and illegal", "The customer likes it"], "k": 1}, {"s": "Showing up and standards", "q": "Your shift starts at 7:30. You should arrive by:", "o": ["7:20, ready to go", "7:30", "7:45"], "k": 0}, {"s": "Showing up and standards", "q": "You're going to be late or can't make it. You:", "o": ["Call your manager as early as possible", "Text a friend on the crew", "Just don't show up"], "k": 0}, {"s": "Showing up and standards", "q": "Which of these will get you let go?", "o": ["Asking questions", "Dishonesty, unsafe shortcuts, disrespect, or repeated no-shows", "Taking your lunch break"], "k": 1}, {"s": "Showing up and standards", "q": "Using your phone for personal stuff while working with a customer is:", "o": ["Fine", "OK if it's quick", "Not OK"], "k": 2}, {"s": "Showing up and standards", "q": "How you clock in and out:", "o": ["Use the Legend hub / Workiz every shift", "Write it on paper", "Tell the crew lead"], "k": 0}, {"s": "Customers", "q": "When you arrive at a home, you:", "o": ["Greet the customer, introduce yourself, wait for the walkthrough", "Wait in the truck", "Start grabbing stuff"], "k": 0}, {"s": "Customers", "q": "Before taking an item, you must:", "o": ["Guess", "Confirm with the crew lead or customer that it's going", "Take everything near the pile"], "k": 1}, {"s": "Customers", "q": "To protect the customer's home, we:", "o": ["Move fast", "Watch doorways, walls and floors, and use blankets/runners when needed", "Let the customer worry about it"], "k": 1}, {"s": "Customers", "q": "A customer asks a price question you don't know. You:", "o": ["Ignore it", "Make up a number", "Say \"Let me get my crew lead\""], "k": 2}, {"s": "Customers", "q": "When we finish, the work area should be:", "o": ["Mostly clear", "However it ends up", "Swept and cleaner than we found it"], "k": 2}, {"s": "Customers", "q": "At closeout, we ask every happy customer for:", "o": ["A review", "A tip", "Nothing"], "k": 0}, {"s": "Job basics", "q": "Items in good condition should be:", "o": ["Dumped", "Kept by the crew", "Set aside for donation per the SOP"], "k": 2}, {"s": "Job basics", "q": "You break or damage something at a job. You:", "o": ["Tell the crew lead immediately", "Hide it", "Tell the customer it was already like that"], "k": 0}, {"s": "Job basics", "q": "How should a truck be loaded?", "o": ["However it fits", "Light items on the bottom", "Heavy, flat items low and forward; fill gaps; light items on top"], "k": 2}, {"s": "Job basics", "q": "The job checklist in Workiz/hub is:", "o": ["Only for the crew lead", "Optional", "Completed by helpers on every job"], "k": 2}, {"s": "Job basics", "q": "Before/after photos are taken:", "o": ["Never", "Only if the job is big", "On every job, following the photo rules: no faces, house numbers or plates"], "k": 2}, {"s": "Job basics", "q": "If you're not sure how to do something, the right move is:", "o": ["Guess", "Check the SOP in the hub or ask your crew lead", "Wait until someone notices"], "k": 1}];
-const UPDATED = "Dec 5, 2026";
+const UPDATED = "Dec 7, 2026";
 const $ = s => document.querySelector(s);
 const store = { get(k,d){ try{ return JSON.parse(localStorage.getItem("lh2_"+k)) ?? d }catch(e){ return d } }, set(k,v){ try{ localStorage.setItem("lh2_"+k, JSON.stringify(v)) }catch(e){} } };
 const back = (to="home", label="Home") => `<a class="back" href="#${to}">‹ ${label}</a>`;
@@ -119,7 +119,7 @@ const RECEIPTS = {
   post: "https://docs.google.com/forms/d/e/1FAIpQLSfbgBiLL5XV1Bq7dD4SD__cRCUtn2gN3ZmJcGfQ7Ctz3GbLGA/formResponse",
   entries: {lead:1674109498, date:2060971877, truck:1068761052, type:630621160, amount:1081648872, notes:347212773},
   leads: ["Brevin Carillo","Camden Davis","Zach Thornton","Jason Lasko"],
-  trucks: ["Green Truck","Blue Truck","White Truck","Trailer"],
+  trucks: ["Green Truck","Blue Truck","White Truck","Gray Truck","Trailer"],
   types: ["Dump","Recycling","Fuel","Tools & Supplies","Equipment Rental"],
   limits: {"Dump":600,"Recycling":500,"Fuel":250,"Tools & Supplies":750,"Equipment Rental":1000}
 };
@@ -136,8 +136,50 @@ function fleetSend(){
   const url=FLEET.uri.replace(/viewform.*$/,"formResponse");
   Promise.all(q.map(rec=>{const b=new URLSearchParams();Object.entries(rec).forEach(([k,v])=>{if(FLEET.entries[k])b.append("entry."+FLEET.entries[k],v)});
     return fetch(url,{method:"POST",mode:"no-cors",body:b}).then(()=>rec.id)}))
-  .then(ids=>{store.set("fleetq",store.get("fleetq",[]).filter(r=>!ids.includes(r.id)));const s=store.get("fleetsent",[]);store.set("fleetsent",s.concat(ids).slice(-50));if(/^#(pre|post|tools)/.test(location.hash))render()})
+  .then(ids=>{store.set("fleetq",store.get("fleetq",[]).filter(r=>!ids.includes(r.id)));const s=store.get("fleetsent",[]);store.set("fleetsent",s.concat(ids).slice(-50));if(/^#(pre|post|tools|tire)/.test(location.hash))render()})
   .catch(()=>{});
+}
+// ---- Wednesday tire check (Jason, Dec 7): every truck, every Wednesday, running or not.
+// Gauge every tire, photo of every tire, sign off. Missed trucks are flagged Wednesday evening.
+const DUAL=["Left front","Right front","Left rear outer","Left rear inner","Right rear inner","Right rear outer"], FOUR=["Left front","Right front","Left rear","Right rear"];
+const TIRE_TRUCKS=[["Gray",FOUR,[60,60,80,80]],["White",DUAL,[85,85,85,85,85,85]],["Blue",DUAL,[95,95,100,100,100,100]],["Green",DUAL,[95,95,100,100,100,100]]];
+const tcPhotos={};
+const tcKey=t=>"tc_"+today()+"_"+t;
+const tcWeekDone=t=>{const s=store.get("tcdone",{});return s[t]&&(Date.now()-new Date(s[t]).getTime())<6*864e5?s[t]:""};
+function tcList(){
+  const name=store.get("tcname","");
+  return `${back("checklists","Trucks")}<h2>Wednesday tire check</h2>
+  <p>Every Wednesday, every truck, even if it isn't running. Gauge every tire, take a photo of every tire, fill any low tire to the sticker pressure, then sign off.</p>
+  <div class="card"><label class="ck" style="border:0">Your name <select data-tc-name style="margin-left:auto;border:1px solid var(--line);font:16px Barlow;padding:8px;border-radius:10px;max-width:55%"><option value="">Pick your name</option>${DRIVERS.concat(["Nolen"]).map(d=>`<option ${d===name?"selected":""}>${d}</option>`).join("")}</select></label></div>
+  <div class="card list" style="padding:0">${TIRE_TRUCKS.map(([t,pos])=>{const d=tcWeekDone(t);return `<a href="#tire-${t}"><span>${t} <small>${d?"✓ Done "+d:pos.length+" tires · not done this week"}</small></span></a>`}).join("")}</div>
+  <p class="proto">Shows what was signed off from this phone. The office sees every truck in the Fleet Checks tab. Missed trucks are flagged Wednesday evening.</p>`;
+}
+function tcTruck(t){
+  const T=TIRE_TRUCKS.find(x=>x[0]===t); if(!T) return soon("tire-"+t);
+  const [,pos,want]=T, st=store.get(tcKey(t),{psi:{},ok:false}), ph=tcPhotos[t]||{}, name=store.get("tcname","");
+  const head=`${back("tire-check","Tire check")}<h2>${t}: tire check</h2>`;
+  if(st.rec){ const sent=store.get("fleetsent",[]).includes(st.rec.id), files=Object.values(ph);
+    return `${head}<div class="card"><div class="score">${st.rec.Passed} / ${pos.length}</div><p>tires at the right pressure · ${t} · ${today()} · signed by ${esc(st.rec.Driver)}</p></div>
+    ${st.rec.Failed?`<div class="note" style="background:#fbe9e5">Off: ${esc(st.rec["Failed items"])}. Fill to the sticker pressure and tell Zach.</div>`:""}
+    ${files.length?`<button class="big" data-tc-share="${t}">Send the ${files.length} photos to Zach and Jason</button>`:""}
+    <p class="proto">${sent?"✓ Sign-off sent to the office.":"Sending… if you have no signal it sends next time you open the app."} Photos go by text until photo storage is set up.</p>
+    <a class="opt" href="#tire-check" style="justify-content:center;margin-top:10px;text-decoration:none">Next truck</a>`; }
+  const done=pos.every((_,i)=>st.psi[i])&&pos.every((_,i)=>ph[i])&&st.ok&&name;
+  return `${head}<p class="proto">Cold pressure from the door sticker. Gauge each tire, take its photo.${name?"":" <b>Pick your name on the last screen first.</b>"}</p>
+  ${pos.map((p,i)=>{const v=+st.psi[i]||0, off=v&&(v<want[i]-5||v>want[i]+10);return `<div class="card"><div style="display:flex;align-items:center;gap:10px"><div style="flex:1"><b>${p}</b><br><span class="who">Should be ${want[i]} psi</span></div>
+    <input data-tc-psi="${t}" data-i="${i}" inputmode="numeric" value="${st.psi[i]||""}" placeholder="psi" style="width:90px;font:700 28px 'Barlow Condensed';text-align:center;padding:8px;border-radius:12px;border:2px solid ${off?"#c4442f":"var(--g)"}"></div>
+    <label style="display:flex;align-items:center;gap:10px;margin-top:10px;font-weight:600;cursor:pointer">${ph[i]?`<img src="${URL.createObjectURL(ph[i])}" alt="" style="width:56px;height:56px;object-fit:cover;border-radius:8px"> ✓ Photo taken (tap to retake)`:"📷 Take photo of this tire"}
+    <input type="file" accept="image/*" capture="environment" data-tc-photo="${t}" data-i="${i}" style="display:none"></label></div>`}).join("")}
+  <label class="ck card"><input type="checkbox" data-tc-ok="${t}" ${st.ok?"checked":""}> I checked every tire with a gauge and filled any low tire to the sticker pressure.</label>
+  <button class="big" data-tc-send="${t}" ${done?"":"disabled style=\"opacity:.5\""}>Sign off ${t}</button>`;
+}
+function tcSend(t){
+  const T=TIRE_TRUCKS.find(x=>x[0]===t), [,pos,want]=T, st=store.get(tcKey(t),{psi:{}}), name=store.get("tcname","");
+  const r=pos.map((p,i)=>[p,+st.psi[i],want[i]]), bad=r.filter(([,v,w])=>v<w-5||v>w+10);
+  st.rec={id:"tire-"+t+"-"+Date.now(),Date:today(),Check:"Wednesday tire check",Truck:t,Driver:name,Odometer:"",Passed:r.length-bad.length,Failed:bad.length,
+    "Failed items":bad.map(([p,v,w])=>`${p} ${v} psi (should be ${w})`).join("; "),Answers:JSON.stringify(r.map(([p,v,w])=>[p,v,w])) };
+  store.set(tcKey(t),st); const d=store.get("tcdone",{}); d[t]=today(); store.set("tcdone",d);
+  store.set("fleetq",store.get("fleetq",[]).concat([st.rec])); setTimeout(fleetSend,0); render();
 }
 function ck(id,title,intro,list){
   const key="ck_"+id+"_"+today(), st=store.get(key,{step:-1,r:{}}), n=list.length, truck=store.get("truck",""), driver=store.get("driver","");
@@ -241,6 +283,7 @@ function priceView(){
 const views = {
 home(){
   return `<div class="hero"><img src="img/logo.jpg" alt="" style="width:100%;max-width:420px;display:block;margin:0 auto 8px"><p style="text-align:center">Everything for your job, in one place.</p></div>
+  ${new Date().getDay()===3?`<a class="note" href="#tire-check" style="display:block;text-decoration:none;font-weight:700">Today is Wednesday: tire check for every truck →</a>`:""}
   <p class="proto">Prototype · updated ${UPDATED} · this link always shows the latest version</p>
   <div class="grid">${TILES.filter(t=>(t[4]!=="lead"||isLead())&&(t[0]!=="receipts"||RC_SITE)).map(([id,t,s,k])=>`<a class="tile ${k==="live"?"live":k==="soon"?"soon":""}" href="#${id}"><b>${t}</b><span>${s}</span>${k==="soon"?'<span class="tag">Coming soon</span>':''}</a>`).join("")}</div>`;
 },
@@ -338,7 +381,7 @@ trainer(){
   <p class="proto">Pay, breaks, sick leave, probation, discipline and leaving sections need attorney or HR review.</p>`;
 },
 checklists(){
-  const items=[["pre-trip","Pre-trip inspection","Before driving, every day"],["tools","Tool check: start of day","46 items"],["tools-end","Tool check: end of day","46 items"],["post-trip","Post-trip inspection","End of every day"],["trucks","Our trucks","Tire pressure and weight ratings"],["maintenance","Maintenance schedule","Oil, tires, zerks, annual"]];
+  const items=[["pre-trip","Pre-trip inspection","Before driving, every day"],["tools","Tool check: start of day","46 items"],["tools-end","Tool check: end of day","46 items"],["post-trip","Post-trip inspection","End of every day"],["tire-check","Wednesday tire check","Every truck, every Wednesday"],["trucks","Our trucks","Tire pressure and weight ratings"],["maintenance","Maintenance schedule","Oil, tires, zerks, annual"]];
   return `${back()}<h2>Trucks &amp; Checklists</h2><div class="note">${FLEET.uri?"Results go to the office when you finish.":"Prototype: results save on this phone only."} Keep doing Whip Around until Jason says stop.</div>
   <div class="card list" style="padding:0">${items.map(([h,t,s])=>`<a href="#${h}"><span>${t}<small>${s}</small></span></a>`).join("")}</div>`;
 },
@@ -381,10 +424,12 @@ trucks(){
   <div class="card"><table><tr><th>Truck</th><th>Tire pressure (cold)</th><th>Max weight</th></tr>${TRUCKS.map(t=>`<tr><td><b>${t[0]}</b><br><span class="who">${t[1]}</span></td><td>${t[2]}</td><td>${t[3]}</td></tr>`).join("")}</table></div>
   <div class="note">Towing: check with Jason before hooking any trailer to Blue or Green.</div>`;
 },
+"tire-check"(){ return tcList(); },
+"tire-Gray"(){ return tcTruck("Gray"); }, "tire-White"(){ return tcTruck("White"); }, "tire-Blue"(){ return tcTruck("Blue"); }, "tire-Green"(){ return tcTruck("Green"); },
 maintenance(){
   return `${back("checklists","Trucks")}<h2>Maintenance schedule</h2><div class="card"><table>
   <tr><th>What</th><th>How often</th></tr><tr><td>Oil change (photo)</td><td>Every 5,000 miles</td></tr>
-  <tr><td>Tire pressure: look</td><td>Every day, pre- and post-trip</td></tr><tr><td>Tire pressure: gauge</td><td>Weekly</td></tr>
+  <tr><td>Tire pressure: look</td><td>Every day, pre- and post-trip</td></tr><tr><td><a href="#tire-check">Tire pressure: gauge + photo of every tire, signed off</a></td><td>Every Wednesday, every truck</td></tr>
   <tr><td>Grease zerks (photo)</td><td>Every 2 months</td></tr><tr><td>DOT annual inspection</td><td>Every 12 months</td></tr></table></div>`;
 },
 sops(){
@@ -452,6 +497,15 @@ document.addEventListener("submit", async e=>{
   render();
 });
 $("#role").value=store.get("role","Helper");
+document.addEventListener("change",e=>{const n=e.target.closest("[data-tc-name]");if(n){store.set("tcname",n.value);render();return}
+  const f=e.target.closest("[data-tc-photo]");if(f&&f.files[0]){const t=f.dataset.tcPhoto;(tcPhotos[t]=tcPhotos[t]||{})[f.dataset.i]=f.files[0];const y=window.scrollY;render();window.scrollTo(0,y);return}
+  const o=e.target.closest("[data-tc-ok]");if(o){const k=tcKey(o.dataset.tcOk),st=store.get(k,{psi:{}});st.ok=o.checked;store.set(k,st);const y=window.scrollY;render();window.scrollTo(0,y)}});
+document.addEventListener("input",e=>{const p=e.target.closest("[data-tc-psi]");if(!p)return;const t=p.dataset.tcPsi,i=+p.dataset.i,k=tcKey(t),st=store.get(k,{psi:{}});st.psi[i]=p.value.replace(/\D/g,"");store.set(k,st);
+  const T=TIRE_TRUCKS.find(x=>x[0]===t),w=T[2][i],v=+st.psi[i];p.style.borderColor=v&&(v<w-5||v>w+10)?"#c4442f":"var(--g)";
+  const b=document.querySelector("[data-tc-send]");if(b){const ph=tcPhotos[t]||{},ok=T[1].every((_,j)=>st.psi[j])&&T[1].every((_,j)=>ph[j])&&st.ok&&store.get("tcname","");b.disabled=!ok;b.style.opacity=ok?1:.5}});
+document.addEventListener("click",e=>{const b=e.target.closest("[data-tc-send]");if(b&&!b.disabled){tcSend(b.dataset.tcSend);return}
+  const sh=e.target.closest("[data-tc-share]");if(sh){const t=sh.dataset.tcShare,files=Object.values(tcPhotos[t]||{});const data={files,text:`${t} tire check ${today()}`};
+    if(navigator.canShare&&navigator.canShare(data))navigator.share(data).catch(()=>{});else alert("This phone can't send photos from the app. Text them from your camera roll to Zach and Jason.")}});
 $("#role").addEventListener("change",()=>{store.set("role",$("#role").value);render()});
 window.addEventListener("hashchange",render);
 window.addEventListener("online",fleetSend); fleetSend();
