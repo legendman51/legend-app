@@ -103,7 +103,7 @@ const TILES = [
   ["clock","Clock in / out","Start and end your shift","live"],
   ["training","Training &amp; Onboarding","Your first week, the test, how we work","live"],
   ["checklists","Trucks &amp; Checklists","Pre-trip, post-trip, tools","live2"],
-  ["receipts","Truck Receipts","Dump, recycling, fuel, supplies, rental","live2","lead"],["pricing","Pricing tool","Build a quote: junk, demo, labor, add-ons","live2"],["sops","SOPs","How we do every job","partial"],["safety","Safety","PPE, stop-work, incidents","soon"],
+  ["pricing","Pricing tool","Build a quote: junk, demo, labor, add-ons","live2"],["sops","SOPs","How we do every job","partial"],["safety","Safety","PPE, stop-work, incidents","soon"],
   ["huddle","Team goal","Huddle board","soon"]
 ];
 
@@ -338,6 +338,8 @@ function periodMins(who,per){ // Hub clock shifts on this phone in the pay perio
 // ---- Closing gate (Jason, Dec 8): Clock out stays gray until today's closing items are done.
 // SOP: content/sops/02-end-of-day-closing.md. Office / training / shop-only days skip it.
 const CLOSE_LIST=["Truck emptied (dump or recycle run done), or the load is noted for tomorrow","Truck bed swept, trash out of the cab","Donations and customer items dropped off","Tools back on the truck or in the shop, batteries on chargers","All of today's receipts entered in the app, paper copy in the truck envelope","Today's jobs marked done in Workiz with after photos","Truck parked, locked, keys where they belong"];
+// Receipts live on the clock screen (Jason, Dec 8): leads enter today's receipts, or tap "No receipts today", before clocking out.
+const rcToday=who=>store.get("rc_sent",[]).filter(r=>new Date(r.at).toLocaleDateString("en-CA")===today()&&(!r.lead||r.lead===who)).length;
 const didCheck=(id,who)=>{const r=(store.get("ck_"+id+"_"+today(),{})||{}).rec;return !!(r&&r.Driver===who)};
 function closingItems(who){
   const st=store.get("clk_"+who,{in:false});
@@ -346,6 +348,7 @@ function closingItems(who){
   const out=[];
   if(didCheck("pre-trip",who)) out.push(["post-trip","Post-trip inspection",didCheck("post-trip",who)]);
   if(didCheck("tools",who)) out.push(["tools-end","Tool check: end of day",didCheck("tools-end",who)]);
+  if(RC_SITE&&RECEIPTS.leads.includes(who)){const n=rcToday(who);out.push(["receipts",n?`Truck receipts (${n} sent)`:"Truck receipts",n>0||!!store.get("rc_none_"+who+"_"+today(),false)]);}
   out.push(["closing","End of day closing checklist",!!store.get("close_"+who+"_"+today(),{}).done]);
   return out;
 }
@@ -505,15 +508,19 @@ checklists(){
 },
 pricing(){ return priceView(); },
 receipts(){
-  const last = store.get("rc_last", {});
-  const d = rcDraft || {lead:last.lead||"", truck:last.truck||"", date:today(), type:"", amount:"", notes:""};
+  const last = store.get("rc_last", {}), me = store.get("clkname",""), mine = RECEIPTS.leads.includes(me) ? me : "";
+  const d = rcDraft || {lead:mine||last.lead||"", truck:last.truck||"", date:today(), type:"", amount:"", notes:""};
   rcDraft = d;
   const sel = (id, list, v) => `<select class="in" id="${id}"><option value="">Pick one</option>${list.map(o=>`<option ${o===v?"selected":""}>${esc(o)}</option>`).join("")}</select>`;
   const sent = store.get("rc_sent", []).slice(0, 8);
   const msg = rcMsg; rcMsg = "";
-  return `${back()}<h2>Truck Receipts</h2>
+  const nToday = mine ? rcToday(mine) : 0, none = mine && store.get("rc_none_"+mine+"_"+today(), false);
+  return `${back("clock","Clock")}<h2>Truck Receipts</h2>
   <p>One entry per receipt, end of every day. Keep the paper receipt in the truck envelope.</p>
   ${msg}
+  ${mine ? (nToday ? `<a class="big" href="#clock" style="display:flex;align-items:center;justify-content:center;text-decoration:none;margin:0 0 14px">Done: ${nToday} sent today. Back to clock out</a>`
+    : none ? `<div class="ok-box" style="margin-bottom:14px">Marked: no receipts today. Got one after all? Enter it below.</div>`
+    : `<button class="opt" data-rc-none style="width:100%;justify-content:center;min-height:52px;margin-bottom:14px">No receipts today</button>`) : ""}
   <form class="card" id="rcForm" novalidate>
     <label class="fld" for="rcLead">Your name</label>${sel("rcLead", RECEIPTS.leads, d.lead)}
     <label class="fld" for="rcDate">Date the load was hauled / truck was fueled</label>
@@ -587,7 +594,7 @@ document.addEventListener("change",e=>{const k=e.target.closest("[data-ck]");if(
   const t=e.target.closest("[data-truck]");if(t){store.set("truck",t.value);render();return}const c=e.target.closest("[data-pre]");if(c){const d=store.get("pre",{});d[c.dataset.pre]=c.checked;store.set("pre",d)}});
 function rcRead(){ if(!$("#rcForm")) return; Object.assign(rcDraft,{lead:$("#rcLead").value,date:$("#rcDate").value,truck:$("#rcTruck").value,amount:$("#rcAmt").value.trim(),notes:$("#rcNotes").value.trim()}); }
 document.addEventListener("input",e=>{ if(e.target.closest("#rcForm")){ rcRead(); if(e.target.id==="rcAmt") rcHigh=false; } });
-document.addEventListener("click",e=>{ const b=e.target.closest("[data-rt]"); if(!b) return; rcRead(); rcDraft.type=b.dataset.rt; rcHigh=false; const y=window.scrollY; render(); window.scrollTo(0,y); });
+document.addEventListener("click",e=>{ if(e.target.closest("[data-rc-none]")){ const me=store.get("clkname",""); store.set("rc_none_"+me+"_"+today(),true); location.hash="#clock"; return; } const b=e.target.closest("[data-rt]"); if(!b) return; rcRead(); rcDraft.type=b.dataset.rt; rcHigh=false; const y=window.scrollY; render(); window.scrollTo(0,y); });
 document.addEventListener("submit", async e=>{
   if(e.target.id!=="rcForm") return;
   e.preventDefault(); rcRead();
@@ -606,7 +613,7 @@ document.addEventListener("submit", async e=>{
   }
   if(ok){
     store.set("rc_last",{lead:d.lead,truck:d.truck});
-    const sent=store.get("rc_sent",[]); sent.unshift({date:d.date,truck:d.truck,type:d.type,amount:amt,at:Date.now()}); store.set("rc_sent",sent.slice(0,30));
+    const sent=store.get("rc_sent",[]); sent.unshift({date:d.date,truck:d.truck,type:d.type,amount:amt,at:Date.now(),lead:d.lead}); store.set("rc_sent",sent.slice(0,30));
     rcMsg=`<div class="ok-box"><b>Sent.</b> ${esc(d.type)} ${usd(amt)} on ${esc(d.truck)} for ${esc(d.date.slice(5))}. Next receipt?</div>`;
     rcDraft={lead:d.lead,truck:d.truck,date:d.date,type:"",amount:"",notes:""}; rcHigh=false;
   } else {
