@@ -210,6 +210,7 @@ function ck(id,title,intro,list){
     return `${head}<div class="card"><div class="score">${n-fails.length} / ${n}</div><p>passed · ${truck} · ${today()}</p></div>
     ${fails.length?`<h3>Failed: tell Zach and Jason</h3><div class="card">${fails.map(([t,x])=>`<p style="margin:8px 0"><b>${t}</b><br>${x.note||"(no note)"}</p>`).join("")}</div><a class="big" href="${sms}" style="display:block;text-align:center;text-decoration:none;background:#c4442f">Text Zach and Jason</a>`:`<div class="note">Everything passed. Nice work.</div>`}
     <p class="proto">${!FLEET.uri?"Prototype: saved on this phone only.":sent?"✓ Sent to the office.":"Sending… if you have no signal it sends next time you open the app."}</p>
+    ${id==="tools-end"&&store.get("clkname","")?`<a class="big" href="#closing" style="display:block;text-align:center;text-decoration:none;margin-top:12px">Back to closing checklist</a>`:""}
     <button class="opt" data-act="restart" data-id="${id}" style="justify-content:center;margin-top:10px">Start a new one</button>`; }
   const i=st.step, cur=st.r[i]||{}, failing=st.failing===i;
   return `${head}<p class="proto">${truck} · item ${i+1} of ${n}</p>
@@ -340,10 +341,13 @@ function periodMins(who,per){ // Hub clock shifts on this phone in the pay perio
   return [c,n];}
 // ---- Closing gate (Jason, Dec 8): Clock out stays gray until today's closing items are done.
 // SOP: content/sops/02-end-of-day-closing.md. Office / training / shop-only days skip it.
-const CLOSE_LIST=["Dump run <b>*</b><br><span class=\"who\">* Unless it's a partial load or the dumps are closed</span>","Fuel top off","Park truck, empty out personal items","Truck bed swept, trash out of the cab","Donations and customer items dropped off","Tools back on the truck or in the shop, batteries on chargers","All of today's receipts entered in the app, paper copy in the truck envelope","Today's jobs marked done in Workiz with after photos","Truck locked, keys where they belong"];
+const CLOSE_LIST=["Dump run <b>*</b><br><span class=\"who\">* Unless it's a partial load or the dumps are closed</span>","Fuel top off","Park truck, empty out personal items","Truck bed swept, trash out of the cab","Donations and customer items dropped off","EOD tool check: tools back on the truck, power tools in the shop","All of today's receipts entered in the app, paper copy in the truck envelope","Today's jobs marked done in Workiz with after photos","Truck locked, keys where they belong"];
 // Receipts live inside the End of day closing checklist (Jason, Dec 8): for leads, the receipts line opens the
 // receipt form and checks itself once they send one or tap "No receipts today".
-const RC_ITEM=CLOSE_LIST.findIndex(t=>/receipts/.test(t)); // the receipts line in CLOSE_LIST; for people who enter receipts it opens the receipt form
+const RC_ITEM=CLOSE_LIST.findIndex(t=>/receipts/.test(t));
+// The tools line is the EOD tool check (Jason, Dec 8): it opens that check and only checks itself once it's done today.
+const TOOL_ITEM=CLOSE_LIST.findIndex(t=>/^EOD tool check/.test(t));
+const toolsEndDone=()=>!!(store.get("ck_tools-end_"+today(),{})||{}).rec; // the receipts line in CLOSE_LIST; for people who enter receipts it opens the receipt form
 const rcLead=who=>RC_SITE&&RECEIPTS.leads.includes(who);
 const rcDone=who=>!!store.get("rc_done_"+who+"_"+today(),false)||!!store.get("rc_none_"+who+"_"+today(),false);
 const rcTodayList=who=>store.get("rc_sent",[]).filter(r=>new Date(r.at).toLocaleDateString("en-CA")===today()&&(!r.lead||r.lead===who));
@@ -355,7 +359,6 @@ function closingItems(who){
   if(!jobsToday) return [];
   const out=[];
   if(didCheck("pre-trip",who)) out.push(["post-trip","Post-trip inspection",didCheck("post-trip",who)]);
-  if(didCheck("tools",who)) out.push(["tools-end","Tool check: end of day",didCheck("tools-end",who)]);
   out.push(["closing","End of day closing checklist",!!store.get("close_"+who+"_"+today(),{}).done]);
   return out;
 }
@@ -365,9 +368,12 @@ function closingView(){
   const k="close_"+who+"_"+today(), st=store.get(k,{c:{}});
   if(st.done) return `${back("clock","Clock")}<h2>End of day closing</h2><div class="card"><div class="score">✓ Done</div><p>${esc(who)} · ${today()}</p></div><a class="big" href="#clock" style="display:block;text-align:center;text-decoration:none">Back to clock out</a>`;
   const rl=rcLead(who); if(rl&&!!st.c[RC_ITEM]!==rcDone(who)){st.c[RC_ITEM]=rcDone(who);store.set(k,st);}
+  if(!!st.c[TOOL_ITEM]!==toolsEndDone()){st.c[TOOL_ITEM]=toolsEndDone();store.set(k,st);}
   const all=CLOSE_LIST.every((_,i)=>st.c[i]);
   return `${back("clock","Clock")}<h2>End of day closing</h2><p class="proto">SOP: End of day closing (draft, Zach). Tap each one when it's done.</p>
-  <div class="card">${CLOSE_LIST.map((t,i)=>rl&&i===RC_ITEM
+  <div class="card">${CLOSE_LIST.map((t,i)=>i===TOOL_ITEM
+    ?`<a href="#tools-end" class="ck" style="display:flex;gap:12px;align-items:center;text-decoration:none;color:inherit"><input type="checkbox" tabindex="-1" aria-hidden="true" ${st.c[i]?"checked":""} style="pointer-events:none;width:24px;height:24px;flex:none;accent-color:var(--g)"><span style="flex:1">${t}</span><b style="white-space:nowrap;color:var(--g)">${st.c[i]?"Done ✓":"Start ›"}</b></a>`
+    :rl&&i===RC_ITEM
     ?`<a href="#receipts" class="ck" style="display:flex;gap:12px;align-items:center;text-decoration:none;color:inherit"><input type="checkbox" tabindex="-1" aria-hidden="true" ${st.c[i]?"checked":""} style="pointer-events:none;width:24px;height:24px;flex:none;accent-color:var(--g)"><span style="flex:1">Today's receipts entered in the app, paper copy in the truck envelope</span><b style="white-space:nowrap;color:var(--g)">${st.c[i]?(rcToday(who)?rcToday(who)+" in ✓":"None ✓"):rcToday(who)?rcToday(who)+" in · tap Done ›":"Enter ›"}</b></a>`
     :`<label class="ck"><input type="checkbox" data-close-i="${i}" ${st.c[i]?"checked":""}><span>${t}</span></label>`).join("")}</div>
   <button class="big" data-close-done ${all?"":"disabled style=\"opacity:.5\""}>Closing done</button>`;
