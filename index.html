@@ -345,8 +345,9 @@ const CLOSE_LIST=["Truck emptied (dump or recycle run done), or the load is note
 // receipt form and checks itself once they send one or tap "No receipts today".
 const RC_ITEM=4; // the receipts line in CLOSE_LIST; for people who enter receipts it opens the receipt form
 const rcLead=who=>RC_SITE&&RECEIPTS.leads.includes(who);
-const rcDone=who=>rcToday(who)>0||!!store.get("rc_none_"+who+"_"+today(),false);
-const rcToday=who=>store.get("rc_sent",[]).filter(r=>new Date(r.at).toLocaleDateString("en-CA")===today()&&(!r.lead||r.lead===who)).length;
+const rcDone=who=>!!store.get("rc_done_"+who+"_"+today(),false)||!!store.get("rc_none_"+who+"_"+today(),false);
+const rcTodayList=who=>store.get("rc_sent",[]).filter(r=>new Date(r.at).toLocaleDateString("en-CA")===today()&&(!r.lead||r.lead===who));
+const rcToday=who=>rcTodayList(who).length;
 const didCheck=(id,who)=>{const r=(store.get("ck_"+id+"_"+today(),{})||{}).rec;return !!(r&&r.Driver===who)};
 function closingItems(who){
   const st=store.get("clk_"+who,{in:false});
@@ -367,7 +368,7 @@ function closingView(){
   const all=CLOSE_LIST.every((_,i)=>st.c[i]);
   return `${back("clock","Clock")}<h2>End of day closing</h2><p class="proto">SOP: End of day closing (draft, Zach). Tap each one when it's done.</p>
   <div class="card">${CLOSE_LIST.map((t,i)=>rl&&i===RC_ITEM
-    ?`<a href="#receipts" class="ck" style="display:flex;gap:12px;align-items:center;text-decoration:none;color:inherit"><input type="checkbox" tabindex="-1" aria-hidden="true" ${st.c[i]?"checked":""} style="pointer-events:none;width:24px;height:24px;flex:none;accent-color:var(--g)"><span style="flex:1">Today's receipts entered in the app, paper copy in the truck envelope</span><b style="white-space:nowrap;color:var(--g)">${st.c[i]?(rcToday(who)?rcToday(who)+" sent ✓":"None ✓"):"Enter ›"}</b></a>`
+    ?`<a href="#receipts" class="ck" style="display:flex;gap:12px;align-items:center;text-decoration:none;color:inherit"><input type="checkbox" tabindex="-1" aria-hidden="true" ${st.c[i]?"checked":""} style="pointer-events:none;width:24px;height:24px;flex:none;accent-color:var(--g)"><span style="flex:1">Today's receipts entered in the app, paper copy in the truck envelope</span><b style="white-space:nowrap;color:var(--g)">${st.c[i]?(rcToday(who)?rcToday(who)+" in ✓":"None ✓"):rcToday(who)?rcToday(who)+" in · tap Done ›":"Enter ›"}</b></a>`
     :`<label class="ck"><input type="checkbox" data-close-i="${i}" ${st.c[i]?"checked":""}> ${t}</label>`).join("")}</div>
   <button class="big" data-close-done ${all?"":"disabled style=\"opacity:.5\""}>Closing done</button>`;
 }
@@ -521,15 +522,17 @@ receipts(){
   const d = rcDraft || {lead:mine||last.lead||"", truck:last.truck||"", date:today(), type:"", amount:"", notes:""};
   rcDraft = d;
   const sel = (id, list, v) => `<select class="in" id="${id}"><option value="">Pick one</option>${list.map(o=>`<option ${o===v?"selected":""}>${esc(o)}</option>`).join("")}</select>`;
-  const sent = store.get("rc_sent", []).slice(0, 8);
   const msg = rcMsg; rcMsg = "";
-  const nToday = mine ? rcToday(mine) : 0, none = mine && store.get("rc_none_"+mine+"_"+today(), false);
+  const list = mine ? rcTodayList(mine) : [], none = mine && store.get("rc_none_"+mine+"_"+today(), false), done = mine && store.get("rc_done_"+mine+"_"+today(), false);
+  const total = list.reduce((a,r)=>a+Number(r.amount),0);
   return `${back("closing","Closing checklist")}<h2>Truck Receipts</h2>
-  <p>One entry per receipt, end of every day. Keep the paper receipt in the truck envelope.</p>
+  <p>One entry per receipt. Keep the paper receipt in the truck envelope. Tap <b>Done</b> when today's are all in.</p>
   ${msg}
-  ${mine ? (nToday ? `<a class="big" href="#closing" style="display:flex;align-items:center;justify-content:center;text-decoration:none;margin:0 0 14px">Done: ${nToday} sent today. Back to checklist</a>`
-    : none ? `<div class="ok-box" style="margin-bottom:14px">Marked: no receipts today. Got one after all? Enter it below.</div>`
-    : `<button class="opt" data-rc-none style="width:100%;justify-content:center;min-height:52px;margin-bottom:14px">No receipts today</button>`) : ""}
+  ${mine ? `<div class="card" style="margin-bottom:14px"><b>Today's receipts</b>${list.length
+      ? `<table style="margin-top:6px">${list.map(r=>`<tr><td>${esc(r.type)}</td><td>${esc(r.truck)}</td><td style="text-align:right;white-space:nowrap">${usd(r.amount)}</td><td class="who" style="text-align:right;white-space:nowrap">${new Date(r.at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}</td></tr>`).join("")}
+         <tr><td colspan="2"><b>${list.length} receipt${list.length>1?"s":""}</b></td><td style="text-align:right"><b>${usd(total)}</b></td><td></td></tr></table>`
+      : none ? `<p class="who" style="margin:8px 0 0">Marked: no receipts today. Got one after all? Enter it below.</p>`
+      : `<p class="who" style="margin:6px 0 10px">None yet. Each one you submit shows up here.</p><button class="opt" data-rc-none style="width:100%;justify-content:center;min-height:52px">No receipts today</button>`}</div>` : ""}
   <form class="card" id="rcForm" novalidate>
     <label class="fld" for="rcLead">Your name</label>${sel("rcLead", RECEIPTS.leads, d.lead)}
     <label class="fld" for="rcDate">Date the load was hauled / truck was fueled</label>
@@ -542,10 +545,10 @@ receipts(){
     <label class="fld" for="rcNotes">Notes (optional)</label>
     <textarea class="in" id="rcNotes" placeholder="e.g. dumped next morning, 2 loads">${esc(d.notes)}</textarea>
     <div id="rcErr"></div>
-    <button class="big" id="rcSend" type="submit">${rcHigh ? "Yes, the amount is right. Send it" : "Send receipt"}</button>
+    <button class="big" id="rcSend" type="submit">${rcHigh ? "Yes, the amount is right. Submit it" : "Submit receipt"}</button>
   </form>
+  ${mine && list.length ? `<button class="big" data-rc-done style="background:#fff;color:var(--g);border:2px solid var(--g)">${done?"Done ✓ Back to checklist":`Done: that's all ${list.length} for today`}</button>` : ""}
   <div class="note">Dumped the next morning? Use the day you <b>hauled</b> the load.</div>
-  ${sent.length ? `<h3>Sent from this phone</h3><div class="card"><table>${sent.map(r=>`<tr><td style="white-space:nowrap">${esc(r.date.slice(5))}</td><td>${esc(r.truck)}</td><td>${esc(r.type)}</td><td style="text-align:right;white-space:nowrap">${usd(r.amount)}</td></tr>`).join("")}</table></div>` : ""}
   <p class="proto">Goes into the Legend Profit &amp; Commission sheet within the hour. Wrong entry? Text Jason or Zach. Backup: <a href="${RECEIPTS.view}">open the Google Form</a>.</p>`;
 },
 
@@ -603,7 +606,7 @@ document.addEventListener("change",e=>{const k=e.target.closest("[data-ck]");if(
   const t=e.target.closest("[data-truck]");if(t){store.set("truck",t.value);render();return}const c=e.target.closest("[data-pre]");if(c){const d=store.get("pre",{});d[c.dataset.pre]=c.checked;store.set("pre",d)}});
 function rcRead(){ if(!$("#rcForm")) return; Object.assign(rcDraft,{lead:$("#rcLead").value,date:$("#rcDate").value,truck:$("#rcTruck").value,amount:$("#rcAmt").value.trim(),notes:$("#rcNotes").value.trim()}); }
 document.addEventListener("input",e=>{ if(e.target.closest("#rcForm")){ rcRead(); if(e.target.id==="rcAmt") rcHigh=false; } });
-document.addEventListener("click",e=>{ if(e.target.closest("[data-rc-none]")){ const me=store.get("clkname",""); store.set("rc_none_"+me+"_"+today(),true); location.hash="#closing"; return; } const b=e.target.closest("[data-rt]"); if(!b) return; rcRead(); rcDraft.type=b.dataset.rt; rcHigh=false; const y=window.scrollY; render(); window.scrollTo(0,y); });
+document.addEventListener("click",e=>{ if(e.target.closest("[data-rc-done]")){ store.set("rc_done_"+store.get("clkname","")+"_"+today(),true); location.hash="#closing"; return; } if(e.target.closest("[data-rc-none]")){ const me=store.get("clkname",""); store.set("rc_none_"+me+"_"+today(),true); location.hash="#closing"; return; } const b=e.target.closest("[data-rt]"); if(!b) return; rcRead(); rcDraft.type=b.dataset.rt; rcHigh=false; const y=window.scrollY; render(); window.scrollTo(0,y); });
 document.addEventListener("submit", async e=>{
   if(e.target.id!=="rcForm") return;
   e.preventDefault(); rcRead();
@@ -623,7 +626,7 @@ document.addEventListener("submit", async e=>{
   if(ok){
     store.set("rc_last",{lead:d.lead,truck:d.truck}); hubSync("receipts");
     const sent=store.get("rc_sent",[]); sent.unshift({date:d.date,truck:d.truck,type:d.type,amount:amt,at:Date.now(),lead:d.lead}); store.set("rc_sent",sent.slice(0,30));
-    rcMsg=`<div class="ok-box"><b>Sent.</b> ${esc(d.type)} ${usd(amt)} on ${esc(d.truck)} for ${esc(d.date.slice(5))}. Next receipt?</div>`;
+    rcMsg=`<div class="ok-box"><b>Submitted.</b> ${esc(d.type)} ${usd(amt)} on ${esc(d.truck)}. Another one? Fill it in below. All done? Tap <b>Done</b>.</div>`;
     rcDraft={lead:d.lead,truck:d.truck,date:d.date,type:"",amount:"",notes:""}; rcHigh=false;
   } else {
     rcMsg=`<div class="note"><b>Couldn't send from here.</b> Nothing was saved. Enter it on the <a href="${RECEIPTS.view}">Google receipt form</a> instead: ${esc(d.lead)}, ${esc(d.date)}, ${esc(d.truck)}, ${esc(d.type)}, ${usd(amt)}.</div>`;
