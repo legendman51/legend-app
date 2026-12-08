@@ -284,7 +284,7 @@ function priceView(){
 // Every tap is posted to the "Legend - Time Clock" form (legend-sync timeclock -> Time Clock tab).
 // "Jobs" time is commission; Office, Training and Shop time is non-commission (Off-Job Hours).
 const CLOCK={uri:"https://docs.google.com/forms/d/e/1FAIpQLSeLTMivbBoy2u5J3ISjH-w2SYbQS9LmZ81B6QbM0-wjUbBlgw/viewform",entries:{"Event ID":1732488579,Person:347644553,Action:1955713104,"Work type":99927578,Time:590315055,Note:633848944}}; // filled from: python -m legend_sync timeclock-setup
-const CLOCK_PEOPLE=["Brevin Carillo","Camden Davis","Zach Thornton","Jason Lasko","Nolen Atwood","Noah Jordan","Steven Young","Mathew Selle"];
+const CLOCK_PEOPLE=["Brevin Carillo","Camden Davis","Zach Thornton","Jason Lasko","Nolen Atwood","Steven Young"];
 const WORK=[["Jobs","On jobs","Counts toward commission"],["Office","Office work","No commission"],["Training","Training","No commission"],["Shop & trucks","Shop &amp; trucks","No commission"]];
 const WORK_DEFAULT={"Zach Thornton":"Office"};
 const nowStamp=()=>{const d=new Date(),z=n=>String(n).padStart(2,"0");return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`};
