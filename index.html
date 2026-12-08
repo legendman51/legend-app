@@ -86,6 +86,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 <body>
 <header>
   <img src="img/logo.jpg" alt="Legend Junk Removal" class="logo"><div class="brand">HUB<small>Team app</small></div>
+  <a id="roleBadge" href="#clock" style="margin-left:auto;display:none;text-align:right;color:#fff;text-decoration:none;line-height:1.15;min-height:44px;flex-direction:column;justify-content:center"></a>
   <select id="role" aria-label="Viewing as"><option>Helper</option><option>Crew Lead</option><option>Manager</option><option>Owner</option></select>
 </header>
 <main id="main"><p>Loading…</p></main>
@@ -608,7 +609,19 @@ document.addEventListener("submit", async e=>{
   }
   render();
 });
-$("#role").value=store.get("role","Helper");
+
+// ---- Position comes from the person (Jason, Dec 8). Prototype until Hub sign-in (Cloudflare Access):
+// picking a name sets the position; there's no role picker for crews.
+const POSITION={"Brevin Carillo":"Crew Lead","Camden Davis":"Crew Lead","Nolen Atwood":"Helper","Steven Young":"Helper","Zach Thornton":"Manager","Jason Lasko":"Owner"};
+const POS_LABEL={"Helper":"Junk Tech","Crew Lead":"Lead Driver","Manager":"Manager","Owner":"Owner"};
+function applyPerson(){
+  const who=store.get("clkname",""), pos=POSITION[who], b=$("#roleBadge"), sel=$("#role");
+  if(pos){ sel.value=pos; store.set("role",pos); sel.style.display="none"; b.style.display="flex";
+    b.innerHTML=`<b style="font:700 18px 'Barlow Condensed'">${esc(POS_LABEL[pos])}</b><small style="opacity:.85">${esc(who.split(" ")[0])} · switch</small>`; }
+  else { sel.value="Helper"; store.set("role","Helper"); sel.style.display="none"; b.style.display="flex";
+    b.innerHTML=`<b style="font:700 18px 'Barlow Condensed'">Pick your name</b><small style="opacity:.85">tap here</small>`; }
+}
+applyPerson();
 document.addEventListener("change",e=>{const n=e.target.closest("[data-tc-name]");if(n){store.set("tcname",n.value);render();return}
   const f=e.target.closest("[data-tc-photo]");if(f&&f.files[0]){const t=f.dataset.tcPhoto;(tcPhotos[t]=tcPhotos[t]||{})[f.dataset.i]=f.files[0];const y=window.scrollY;render();window.scrollTo(0,y);return}
   const o=e.target.closest("[data-tc-ok]");if(o){const k=tcKey(o.dataset.tcOk),st=store.get(k,{psi:{}});st.ok=o.checked;store.set(k,st);const y=window.scrollY;render();window.scrollTo(0,y)}});
@@ -620,7 +633,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-tc-send]")
     if(navigator.canShare&&navigator.canShare(data))navigator.share(data).catch(()=>{});else alert("This phone can't send photos from the app. Text them from your camera roll to Zach and Jason.")}});
 $("#role").addEventListener("change",()=>{store.set("role",$("#role").value);render()});
 window.addEventListener("hashchange",render);
-document.addEventListener("change",e=>{const n=e.target.closest("[data-clk-name]");if(n){store.set("clkname",n.value);clkConfirm=false;render()}});
+document.addEventListener("change",e=>{const n=e.target.closest("[data-clk-name]");if(n){store.set("clkname",n.value);clkConfirm=false;applyPerson();render()}});
 document.addEventListener("click",e=>{const w=e.target.closest("[data-clk-wt]");const who=store.get("clkname","");
   if(w&&who){if(w.dataset.clkAct==="switch"){const st=store.get("clk_"+who,{});if(st.in&&st.wt!==w.dataset.clkWt)clkTap("Switch",w.dataset.clkWt)}else{store.set("clkwt_"+who,w.dataset.clkWt);render()}return}
   const b=e.target.closest("[data-clk]");if(!b||!who)return;const a=b.dataset.clk;
