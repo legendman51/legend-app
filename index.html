@@ -310,15 +310,29 @@ function clkTap(action,wt){
   const segs=st.segs||[];
   if(action==="Clock in") store.set("clk_"+who,{in:true,since:at,sinceMs:Date.now(),wt,segs:[[wt,at]]});
   else if(action==="Switch"){segs.push([wt,at]);store.set("clk_"+who,{...st,wt,segs})}
-  else {const done=store.get("clkdone_"+who,[]);done.unshift({start:st.since,end:at,segs:st.segs||[[st.wt,st.since]]});store.set("clkdone_"+who,done.slice(0,20));store.set("clk_"+who,{in:false})}
+  else {const done=store.get("clkdone_"+who,[]);done.unshift({start:st.since,end:at,segs:st.segs||[[st.wt,st.since]]});store.set("clkdone_"+who,done.slice(0,60));store.set("clk_"+who,{in:false})}
   store.set("clkwt_"+who,wt||st.wt); clkConfirm=false; render(); clkSend();
 }
 function clkSplit(sh){ // minutes by commission / non-commission
   let c=0,n=0; sh.segs.forEach(([w,a],i)=>{const b=i+1<sh.segs.length?sh.segs[i+1][1]:(sh.end||nowStamp()),m=clkMins(a,b);w==="Jobs"?c+=m:n+=m}); return [c,n];
 }
+// Pay period: 14 days from the anchor on the profit sheet (Settings: 12/29/2025, bi-weekly).
+const PAY_ANCHOR=new Date(2025,11,29), PAY_DAYS=14;
+function payPeriod(d=new Date()){const day=864e5,a=PAY_ANCHOR.getTime(),t=new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime();
+  const k=Math.floor(Math.round((t-a)/day)/PAY_DAYS),st=new Date(a+k*PAY_DAYS*day+3*36e5),en=new Date(st.getTime()+(PAY_DAYS-1)*day);st.setHours(0,0,0,0);en.setHours(0,0,0,0);
+  const z=n=>String(n).padStart(2,"0"),iso=x=>`${x.getFullYear()}-${z(x.getMonth()+1)}-${z(x.getDate())}`,f=x=>x.toLocaleDateString("en-US",{month:"short",day:"numeric"});
+  return {start:iso(st),end:iso(en),label:`${f(st)} – ${f(en)}`};}
+function periodMins(who,per){ // Hub clock shifts on this phone in the pay period, plus the shift running now
+  let c=0,n=0; const add=sh=>{const [a,b]=clkSplit(sh);c+=a;n+=b};
+  store.get("clkdone_"+who,[]).filter(d=>d.start.slice(0,10)>=per.start&&d.start.slice(0,10)<=per.end).forEach(add);
+  const st=store.get("clk_"+who,{in:false}); if(st.in&&st.since.slice(0,10)>=per.start) add({segs:st.segs||[[st.wt,st.since]]});
+  return [c,n];}
 function clockView(){
   const who=store.get("clkname","");
-  const pick=`<div class="card"><label class="ck" style="border:0">Your name <select data-clk-name style="margin-left:auto;border:1px solid var(--line);font:16px Barlow;padding:8px;border-radius:10px;max-width:60%"><option value="">Pick your name</option>${CLOCK_PEOPLE.map(p=>`<option ${p===who?"selected":""}>${p}</option>`).join("")}</select></label></div>`;
+  const per=payPeriod(), sel=`<select data-clk-name aria-label="Crew member" style="border:1px solid var(--line);font:16px Barlow;padding:8px;border-radius:10px;max-width:60%;flex:none"><option value="">Pick your name</option>${CLOCK_PEOPLE.map(p=>`<option ${p===who?"selected":""}>${p}</option>`).join("")}</select>`;
+  const ph=who?periodMins(who,per):null;
+  const pick=`<div class="card"><div class="who" style="font-weight:700;margin-bottom:6px">Crew member</div><div style="display:flex;align-items:center;gap:12px;justify-content:space-between">
+    <div>${who?`<div style="font:700 26px/1 'Barlow Condensed'" id="clkPer">${hm(ph[0]+ph[1])}</div><small class="who">this pay period<br>${per.label}${ph[1]?`<br>${hm(ph[1])} non-commission`:""}</small>`:`<small class="who">Pick your name to see your hours</small>`}</div>${sel}</div></div>`;
   if(!who) return `${back()}<h2>Clock in / out</h2>${pick}`;
   const st=store.get("clk_"+who,{in:false}), wt=store.get("clkwt_"+who,WORK_DEFAULT[who]||"Jobs"), q=store.get("clkq",[]).length;
   const chips=(cur,act)=>`<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">${WORK.map(([k,l,sub])=>`<button class="opt" data-clk-wt="${k}" data-clk-act="${act}" style="display:block;text-align:left;padding:12px;border-radius:12px;min-height:56px;${k===cur?"border:2px solid var(--g);background:light-dark(#eef6ee,#1c2a1c)":""}"><b>${l}</b><br><small class="who">${sub}</small></button>`).join("")}</div>`;
@@ -339,7 +353,7 @@ function clockView(){
   const done=store.get("clkdone_"+who,[]).filter(d=>d.start.slice(0,10)===today());
   const list=done.length?`<h3>Today</h3><div class="card">${done.map(d=>{const [c,n]=clkSplit(d);return `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span>${clkTime(d.start)} – ${clkTime(d.end)}</span><span><b>${hm(c+n)}</b>${n?` <small class="who">(${hm(n)} non-commission)</small>`:""}</span></div>`}).join("")}</div>`:"";
   return `${back()}<h2>Clock in / out</h2>${pick}${body}${list}
-  <p class="proto">${!CLOCK.entries?"Not connected to the office yet: taps are saved on this phone.":q?`${q} tap${q>1?"s":""} waiting to send (no signal?). They send when you're back online.`:"✓ Sent to the office."} Forgot to clock in or out? Tell Zach or Jason; don't fix it with extra taps.</p>`;
+  <p class="proto">${!CLOCK.entries?"Not connected to the office yet: taps are saved on this phone.":q?`${q} tap${q>1?"s":""} waiting to send (no signal?). They send when you're back online.`:"✓ Sent to the office."} Pay-period hours count Hub clock shifts on this phone. Forgot to clock in or out? Tell Zach or Jason; don't fix it with extra taps.</p>`;
 }
 const views = {
 clock(){ return clockView(); },
