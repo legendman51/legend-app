@@ -292,6 +292,8 @@ const clkTime=s=>{const [h,m]=s.slice(11).split(":").map(Number);return `${h%12|
 const clkMins=(a,b)=>Math.max(0,(new Date(b.replace(" ","T"))-new Date(a.replace(" ","T")))/6e4);
 const hm=m=>`${Math.floor(m/60)}h ${String(Math.round(m%60)).padStart(2,"0")}m`;
 let clkConfirm=false;
+const hms=ms=>{const t=Math.max(0,Math.floor(ms/1000)),z=n=>String(n).padStart(2,"0");return `${Math.floor(t/3600)}h ${z(Math.floor(t%3600/60))}m ${z(t%60)}s`};
+setInterval(()=>{const el=document.getElementById("clkTick");if(el){const v=hms(Date.now()-(+el.dataset.since));if(el.textContent!==v)el.textContent=v}},250);
 function clkSend(){
   const q=store.get("clkq",[]); if(!q.length||!CLOCK.entries) return;
   const url=CLOCK.uri.replace(/viewform.*$/,"formResponse");
@@ -306,7 +308,7 @@ function clkTap(action,wt){
   const ev={"Event ID":who.split(" ")[0]+"-"+Date.now(),Person:who,Action:action,"Work type":wt||st.wt,Time:at};
   store.set("clkq",store.get("clkq",[]).concat([ev]));
   const segs=st.segs||[];
-  if(action==="Clock in") store.set("clk_"+who,{in:true,since:at,wt,segs:[[wt,at]]});
+  if(action==="Clock in") store.set("clk_"+who,{in:true,since:at,sinceMs:Date.now(),wt,segs:[[wt,at]]});
   else if(action==="Switch"){segs.push([wt,at]);store.set("clk_"+who,{...st,wt,segs})}
   else {const done=store.get("clkdone_"+who,[]);done.unshift({start:st.since,end:at,segs:st.segs||[[st.wt,st.since]]});store.set("clkdone_"+who,done.slice(0,20));store.set("clk_"+who,{in:false})}
   store.set("clkwt_"+who,wt||st.wt); clkConfirm=false; render(); clkSend();
@@ -327,7 +329,7 @@ function clockView(){
     <button class="big" data-clk="in" style="min-height:72px;font-size:28px">Clock in</button>`;
   } else {
     const [c,n]=clkSplit({segs:st.segs||[[st.wt,st.since]]});
-    body=`<div class="card" style="text-align:center"><div class="who">Clocked in since ${clkTime(st.since)}</div><div class="score">${hm(c+n)}</div>
+    body=`<div class="card" style="text-align:center"><div class="who">Clocked in since ${clkTime(st.since)}</div><div class="score" id="clkTick" data-since="${st.sinceMs||new Date(st.since.replace(" ","T")).getTime()}" style="font-variant-numeric:tabular-nums">${hms(Date.now()-(st.sinceMs||new Date(st.since.replace(" ","T")).getTime()))}</div>
       <div style="margin-top:6px"><b>${(WORK.find(w=>w[0]===st.wt)||WORK[0])[1]}</b>${n&&c?` · commission ${hm(c)} · non-commission ${hm(n)}`:""}</div></div>
     <p style="margin:14px 0 0;font-weight:700">Switching tasks? Tap what you're doing now:</p>${chips(st.wt,"switch")}
     ${clkConfirm?`<div class="card" style="margin-top:14px;text-align:center"><b>Clock out at ${clkTime(nowStamp())}?</b>
