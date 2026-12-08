@@ -91,7 +91,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 <script>
 {
 const QUIZ = [{"s": "Safety", "q": "When must you wear eye protection?", "o": ["Any time using a Sawzall or doing demo work", "When the customer asks", "Only on big jobs"], "k": 0}, {"s": "Safety", "q": "The safe way to lift something heavy is:", "o": ["Lift fast to get it over with", "Bend your knees, keep it close, lift with your legs", "Bend at the waist"], "k": 1}, {"s": "Safety", "q": "An item is too heavy or awkward to lift alone. You:", "o": ["Ask for help or use a dolly", "Drag it", "Try anyway"], "k": 0}, {"s": "Safety", "q": "You get hurt on the job, even a small cut. You:", "o": ["Keep working and say nothing", "Tell your crew lead right away", "Tell someone at the end of the week"], "k": 1}, {"s": "Safety", "q": "You find something that looks like chemicals, paint or a needle. You:", "o": ["Don't touch it; tell the crew lead", "Throw it in the customer's trash", "Toss it in the truck"], "k": 0}, {"s": "Safety", "q": "Gloves and closed-toe work boots are required:", "o": ["Optional", "Every job", "Only for demo"], "k": 1}, {"s": "Safety", "q": "Before backing up the truck, a helper should:", "o": ["Yell from the back", "Stay in the cab", "Get out and spot the driver"], "k": 2}, {"s": "Safety", "q": "Loads must be secured with straps or a tarp because:", "o": ["It looks good", "Unsecured loads are dangerous and illegal", "The customer likes it"], "k": 1}, {"s": "Showing up and standards", "q": "Your shift starts at 7:30. You should arrive by:", "o": ["7:20, ready to go", "7:30", "7:45"], "k": 0}, {"s": "Showing up and standards", "q": "You're going to be late or can't make it. You:", "o": ["Call your manager as early as possible", "Text a friend on the crew", "Just don't show up"], "k": 0}, {"s": "Showing up and standards", "q": "Which of these will get you let go?", "o": ["Asking questions", "Dishonesty, unsafe shortcuts, disrespect, or repeated no-shows", "Taking your lunch break"], "k": 1}, {"s": "Showing up and standards", "q": "Using your phone for personal stuff while working with a customer is:", "o": ["Fine", "OK if it's quick", "Not OK"], "k": 2}, {"s": "Showing up and standards", "q": "How you clock in and out:", "o": ["Use the Legend hub / Workiz every shift", "Write it on paper", "Tell the crew lead"], "k": 0}, {"s": "Customers", "q": "When you arrive at a home, you:", "o": ["Greet the customer, introduce yourself, wait for the walkthrough", "Wait in the truck", "Start grabbing stuff"], "k": 0}, {"s": "Customers", "q": "Before taking an item, you must:", "o": ["Guess", "Confirm with the crew lead or customer that it's going", "Take everything near the pile"], "k": 1}, {"s": "Customers", "q": "To protect the customer's home, we:", "o": ["Move fast", "Watch doorways, walls and floors, and use blankets/runners when needed", "Let the customer worry about it"], "k": 1}, {"s": "Customers", "q": "A customer asks a price question you don't know. You:", "o": ["Ignore it", "Make up a number", "Say \"Let me get my crew lead\""], "k": 2}, {"s": "Customers", "q": "When we finish, the work area should be:", "o": ["Mostly clear", "However it ends up", "Swept and cleaner than we found it"], "k": 2}, {"s": "Customers", "q": "At closeout, we ask every happy customer for:", "o": ["A review", "A tip", "Nothing"], "k": 0}, {"s": "Job basics", "q": "Items in good condition should be:", "o": ["Dumped", "Kept by the crew", "Set aside for donation per the SOP"], "k": 2}, {"s": "Job basics", "q": "You break or damage something at a job. You:", "o": ["Tell the crew lead immediately", "Hide it", "Tell the customer it was already like that"], "k": 0}, {"s": "Job basics", "q": "How should a truck be loaded?", "o": ["However it fits", "Light items on the bottom", "Heavy, flat items low and forward; fill gaps; light items on top"], "k": 2}, {"s": "Job basics", "q": "The job checklist in Workiz/hub is:", "o": ["Only for the crew lead", "Optional", "Completed by helpers on every job"], "k": 2}, {"s": "Job basics", "q": "Before/after photos are taken:", "o": ["Never", "Only if the job is big", "On every job, following the photo rules: no faces, house numbers or plates"], "k": 2}, {"s": "Job basics", "q": "If you're not sure how to do something, the right move is:", "o": ["Guess", "Check the SOP in the hub or ask your crew lead", "Wait until someone notices"], "k": 1}];
-const UPDATED = "Dec 7, 2026";
+const UPDATED = "Dec 8, 2026";
 const $ = s => document.querySelector(s);
 const store = { get(k,d){ try{ return JSON.parse(localStorage.getItem("lh2_"+k)) ?? d }catch(e){ return d } }, set(k,v){ try{ localStorage.setItem("lh2_"+k, JSON.stringify(v)) }catch(e){} } };
 const back = (to="home", label="Home") => `<a class="back" href="#${to}">‹ ${label}</a>`;
@@ -99,7 +99,7 @@ const D = '<span class="d">draft</span>';
 
 const TILES = [
   ["training","Training &amp; Onboarding","Your first week, the test, how we work","live"],
-  ["clock","Clock in / out","Coming next","soon"],["checklists","Trucks &amp; Checklists","Pre-trip, post-trip, tools","live2"],
+  ["clock","Clock in / out","Start and end your shift","live"],["checklists","Trucks &amp; Checklists","Pre-trip, post-trip, tools","live2"],
   ["receipts","Truck Receipts","Dump, recycling, fuel, supplies, rental","live2","lead"],["pricing","Pricing tool","Build a quote: junk, demo, labor, add-ons","live2"],["sops","SOPs","How we do every job","partial"],["safety","Safety","PPE, stop-work, incidents","soon"],
   ["huddle","Team goal","Huddle board","soon"]
 ];
@@ -280,7 +280,67 @@ function priceView(){
   <button class="opt" data-pqclear style="justify-content:center">Clear and start a new quote</button><div style="height:80px"></div>
   <a href="#" data-pqtop id="pqbar" style="position:fixed;left:12px;right:12px;bottom:12px;display:flex;justify-content:space-between;align-items:center;padding:12px 18px;border-radius:14px;background:var(--g);color:#fff;text-decoration:none;font:700 24px 'Barlow Condensed';box-shadow:0 4px 14px rgba(0,0,0,.25)"><span>Quote total</span><span id="pqbart">${money(priceCalc(pq()).total)}</span></a>`;
 }
+// ---- Time clock (Jason, Dec 8): one big button. Clock in only when out, clock out only when in.
+// Every tap is posted to the "Legend - Time Clock" form (legend-sync timeclock -> Time Clock tab).
+// "Jobs" time is commission; Office, Training and Shop time is non-commission (Off-Job Hours).
+const CLOCK={uri:"https://docs.google.com/forms/d/e/1FAIpQLSeLTMivbBoy2u5J3ISjH-w2SYbQS9LmZ81B6QbM0-wjUbBlgw/viewform",entries:{"Event ID":1732488579,Person:347644553,Action:1955713104,"Work type":99927578,Time:590315055,Note:633848944}}; // filled from: python -m legend_sync timeclock-setup
+const CLOCK_PEOPLE=["Brevin Carillo","Camden Davis","Zach Thornton","Jason Lasko","Nolen Atwood","Noah Jordan","Steven Young","Mathew Selle"];
+const WORK=[["Jobs","On jobs","Counts toward commission"],["Office","Office work","No commission"],["Training","Training","No commission"],["Shop & trucks","Shop &amp; trucks","No commission"]];
+const WORK_DEFAULT={"Zach Thornton":"Office"};
+const nowStamp=()=>{const d=new Date(),z=n=>String(n).padStart(2,"0");return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`};
+const clkTime=s=>{const [h,m]=s.slice(11).split(":").map(Number);return `${h%12||12}:${String(m).padStart(2,"0")} ${h<12?"AM":"PM"}`};
+const clkMins=(a,b)=>Math.max(0,(new Date(b.replace(" ","T"))-new Date(a.replace(" ","T")))/6e4);
+const hm=m=>`${Math.floor(m/60)}h ${String(Math.round(m%60)).padStart(2,"0")}m`;
+let clkConfirm=false;
+function clkSend(){
+  const q=store.get("clkq",[]); if(!q.length||!CLOCK.entries) return;
+  const url=CLOCK.uri.replace(/viewform.*$/,"formResponse");
+  Promise.all(q.map(ev=>{const b=new URLSearchParams();Object.entries(ev).forEach(([k,v])=>{if(CLOCK.entries[k]&&v!=="")b.append("entry."+CLOCK.entries[k],v)});
+    return fetch(url,{method:"POST",mode:"no-cors",body:b}).then(()=>ev["Event ID"])}))
+  .then(ids=>{store.set("clkq",store.get("clkq",[]).filter(e=>!ids.includes(e["Event ID"])));if(location.hash==="#clock")render()}).catch(()=>{});
+}
+function clkTap(action,wt){
+  const who=store.get("clkname",""); if(!who) return;
+  const st=store.get("clk_"+who,{in:false}), at=nowStamp();
+  if(action==="Clock in"&&st.in) return; if(action!=="Clock in"&&!st.in) return;
+  const ev={"Event ID":who.split(" ")[0]+"-"+Date.now(),Person:who,Action:action,"Work type":wt||st.wt,Time:at};
+  store.set("clkq",store.get("clkq",[]).concat([ev]));
+  const segs=st.segs||[];
+  if(action==="Clock in") store.set("clk_"+who,{in:true,since:at,wt,segs:[[wt,at]]});
+  else if(action==="Switch"){segs.push([wt,at]);store.set("clk_"+who,{...st,wt,segs})}
+  else {const done=store.get("clkdone_"+who,[]);done.unshift({start:st.since,end:at,segs:st.segs||[[st.wt,st.since]]});store.set("clkdone_"+who,done.slice(0,20));store.set("clk_"+who,{in:false})}
+  store.set("clkwt_"+who,wt||st.wt); clkConfirm=false; render(); clkSend();
+}
+function clkSplit(sh){ // minutes by commission / non-commission
+  let c=0,n=0; sh.segs.forEach(([w,a],i)=>{const b=i+1<sh.segs.length?sh.segs[i+1][1]:(sh.end||nowStamp()),m=clkMins(a,b);w==="Jobs"?c+=m:n+=m}); return [c,n];
+}
+function clockView(){
+  const who=store.get("clkname","");
+  const pick=`<div class="card"><label class="ck" style="border:0">Your name <select data-clk-name style="margin-left:auto;border:1px solid var(--line);font:16px Barlow;padding:8px;border-radius:10px;max-width:60%"><option value="">Pick your name</option>${CLOCK_PEOPLE.map(p=>`<option ${p===who?"selected":""}>${p}</option>`).join("")}</select></label></div>`;
+  if(!who) return `${back()}<h2>Clock in / out</h2>${pick}`;
+  const st=store.get("clk_"+who,{in:false}), wt=store.get("clkwt_"+who,WORK_DEFAULT[who]||"Jobs"), q=store.get("clkq",[]).length;
+  const chips=(cur,act)=>`<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">${WORK.map(([k,l,sub])=>`<button class="opt" data-clk-wt="${k}" data-clk-act="${act}" style="display:block;text-align:left;padding:12px;border-radius:12px;min-height:56px;${k===cur?"border:2px solid var(--g);background:light-dark(#eef6ee,#1c2a1c)":""}"><b>${l}</b><br><small class="who">${sub}</small></button>`).join("")}</div>`;
+  let body;
+  if(!st.in){
+    body=`<div class="card" style="text-align:center"><div class="who">You are</div><div class="score" style="color:var(--mute)">Clocked out</div></div>
+    <p style="margin:14px 0 0;font-weight:700">What are you doing today?</p>${chips(wt,"pick")}
+    <button class="big" data-clk="in" style="min-height:72px;font-size:28px">Clock in</button>`;
+  } else {
+    const [c,n]=clkSplit({segs:st.segs||[[st.wt,st.since]]});
+    body=`<div class="card" style="text-align:center"><div class="who">Clocked in since ${clkTime(st.since)}</div><div class="score">${hm(c+n)}</div>
+      <div style="margin-top:6px"><b>${(WORK.find(w=>w[0]===st.wt)||WORK[0])[1]}</b>${n&&c?` · commission ${hm(c)} · non-commission ${hm(n)}`:""}</div></div>
+    <p style="margin:14px 0 0;font-weight:700">Switching tasks? Tap what you're doing now:</p>${chips(st.wt,"switch")}
+    ${clkConfirm?`<div class="card" style="margin-top:14px;text-align:center"><b>Clock out at ${clkTime(nowStamp())}?</b>
+      <button class="big" data-clk="out" style="background:#c4442f">Yes, clock me out</button><button class="opt" data-clk="cancel" style="width:100%;justify-content:center;margin-top:8px">Cancel</button></div>`
+     :`<button class="big" data-clk="ask" style="min-height:72px;font-size:28px;background:#c4442f">Clock out</button>`}`;
+  }
+  const done=store.get("clkdone_"+who,[]).filter(d=>d.start.slice(0,10)===today());
+  const list=done.length?`<h3>Today</h3><div class="card">${done.map(d=>{const [c,n]=clkSplit(d);return `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span>${clkTime(d.start)} – ${clkTime(d.end)}</span><span><b>${hm(c+n)}</b>${n?` <small class="who">(${hm(n)} non-commission)</small>`:""}</span></div>`}).join("")}</div>`:"";
+  return `${back()}<h2>Clock in / out</h2>${pick}${body}${list}
+  <p class="proto">${!CLOCK.entries?"Not connected to the office yet: taps are saved on this phone.":q?`${q} tap${q>1?"s":""} waiting to send (no signal?). They send when you're back online.`:"✓ Sent to the office."} Forgot to clock in or out? Tell Zach or Jason; don't fix it with extra taps.</p>`;
+}
 const views = {
+clock(){ return clockView(); },
 home(){
   return `<div class="hero"><img src="img/logo.jpg" alt="" style="width:100%;max-width:420px;display:block;margin:0 auto 8px"><p style="text-align:center">Everything for your job, in one place.</p></div>
   ${new Date().getDay()===3?`<a class="note" href="#tire-check" style="display:block;text-decoration:none;font-weight:700">Today is Wednesday: tire check for every truck →</a>`:""}
@@ -508,6 +568,14 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-tc-send]")
     if(navigator.canShare&&navigator.canShare(data))navigator.share(data).catch(()=>{});else alert("This phone can't send photos from the app. Text them from your camera roll to Zach and Jason.")}});
 $("#role").addEventListener("change",()=>{store.set("role",$("#role").value);render()});
 window.addEventListener("hashchange",render);
+document.addEventListener("change",e=>{const n=e.target.closest("[data-clk-name]");if(n){store.set("clkname",n.value);clkConfirm=false;render()}});
+document.addEventListener("click",e=>{const w=e.target.closest("[data-clk-wt]");const who=store.get("clkname","");
+  if(w&&who){if(w.dataset.clkAct==="switch"){const st=store.get("clk_"+who,{});if(st.in&&st.wt!==w.dataset.clkWt)clkTap("Switch",w.dataset.clkWt)}else{store.set("clkwt_"+who,w.dataset.clkWt);render()}return}
+  const b=e.target.closest("[data-clk]");if(!b||!who)return;const a=b.dataset.clk;
+  if(a==="in")clkTap("Clock in",store.get("clkwt_"+who,WORK_DEFAULT[who]||"Jobs"));
+  else if(a==="ask"){clkConfirm=true;render()} else if(a==="cancel"){clkConfirm=false;render()} else if(a==="out")clkTap("Clock out")});
+setInterval(()=>{if(location.hash==="#clock"&&!clkConfirm&&document.activeElement?.tagName!=="SELECT"){const y=window.scrollY;render();window.scrollTo(0,y)}},60000);
+window.addEventListener("online",clkSend); clkSend();
 window.addEventListener("online",fleetSend); fleetSend();
 render();
 }
