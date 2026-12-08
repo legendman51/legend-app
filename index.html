@@ -301,12 +301,15 @@ const hm=m=>`${Math.floor(m/60)}h ${String(Math.round(m%60)).padStart(2,"0")}m`;
 let clkConfirm=false;
 const hms=ms=>{const t=Math.max(0,Math.floor(ms/1000)),z=n=>String(n).padStart(2,"0");return `${Math.floor(t/3600)}h ${z(Math.floor(t%3600/60))}m ${z(t%60)}s`};
 setInterval(()=>{const el=document.getElementById("clkTick");if(el){const v=hms(Date.now()-(+el.dataset.since));if(el.textContent!==v)el.textContent=v}},250);
+// Instant sync (Jason, Dec 8): after a receipt or a clock-out reaches the Google Form, ask the Hub's own server
+// (tools/deploy_hub.sh, /api/sync) to start that legend-sync task, so the profit sheet updates in about a minute.
+const hubSync=task=>{ if(RC_SITE) fetch("/api/sync",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({task})}).catch(()=>{}); };
 function clkSend(){
   const q=store.get("clkq",[]); if(!q.length||!CLOCK.entries) return;
   const url=CLOCK.uri.replace(/viewform.*$/,"formResponse");
   Promise.all(q.map(ev=>{const b=new URLSearchParams();Object.entries(ev).forEach(([k,v])=>{if(CLOCK.entries[k]&&v!=="")b.append("entry."+CLOCK.entries[k],v)});
     return fetch(url,{method:"POST",mode:"no-cors",body:b}).then(()=>ev["Event ID"])}))
-  .then(ids=>{store.set("clkq",store.get("clkq",[]).filter(e=>!ids.includes(e["Event ID"])));if(location.hash==="#clock")render()}).catch(()=>{});
+  .then(ids=>{if(q.some(e=>e.Action==="Clock out"))hubSync("timeclock");store.set("clkq",store.get("clkq",[]).filter(e=>!ids.includes(e["Event ID"])));if(location.hash==="#clock")render()}).catch(()=>{});
 }
 function clkTap(action,wt){
   const who=store.get("clkname",""); if(!who) return;
@@ -618,7 +621,7 @@ document.addEventListener("submit", async e=>{
     try{ await fetch(RECEIPTS.post,{method:"POST",mode:"no-cors",body:f}); ok=true; }catch(err){ ok=false; }
   }
   if(ok){
-    store.set("rc_last",{lead:d.lead,truck:d.truck});
+    store.set("rc_last",{lead:d.lead,truck:d.truck}); hubSync("receipts");
     const sent=store.get("rc_sent",[]); sent.unshift({date:d.date,truck:d.truck,type:d.type,amount:amt,at:Date.now(),lead:d.lead}); store.set("rc_sent",sent.slice(0,30));
     rcMsg=`<div class="ok-box"><b>Sent.</b> ${esc(d.type)} ${usd(amt)} on ${esc(d.truck)} for ${esc(d.date.slice(5))}. Next receipt?</div>`;
     rcDraft={lead:d.lead,truck:d.truck,date:d.date,type:"",amount:"",notes:""}; rcHigh=false;
