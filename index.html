@@ -306,6 +306,7 @@ function clkTap(action,wt){
   const st=store.get("clk_"+who,{in:false}), at=nowStamp();
   if(action==="Clock in"&&st.in) return; if(action!=="Clock in"&&!st.in) return;
   const ev={"Event ID":who.split(" ")[0]+"-"+Date.now(),Person:who,Action:action,"Work type":wt||st.wt,Time:at};
+  if(action==="Clock out"){const left=closingItems(who).filter(x=>!x[2]);if(left.length)ev.Note="CLOSING NOT DONE ("+left.map(x=>x[1]).join(", ")+"): "+(clkOverride||"");clkOverride=false}
   store.set("clkq",store.get("clkq",[]).concat([ev]));
   const segs=st.segs||[];
   if(action==="Clock in") store.set("clk_"+who,{in:true,since:at,sinceMs:Date.now(),wt,segs:[[wt,at]]});
@@ -327,6 +328,30 @@ function periodMins(who,per){ // Hub clock shifts on this phone in the pay perio
   store.get("clkdone_"+who,[]).filter(d=>d.start.slice(0,10)>=per.start&&d.start.slice(0,10)<=per.end).forEach(add);
   const st=store.get("clk_"+who,{in:false}); if(st.in&&st.since.slice(0,10)>=per.start) add({segs:st.segs||[[st.wt,st.since]]});
   return [c,n];}
+// ---- Closing gate (Jason, Dec 8): Clock out stays gray until today's closing items are done.
+// SOP: content/sops/02-end-of-day-closing.md. Office / training / shop-only days skip it.
+const CLOSE_LIST=["Truck emptied (dump or recycle run done), or the load is noted for tomorrow","Truck bed swept, trash out of the cab","Donations and customer items dropped off","Tools back on the truck or in the shop, batteries on chargers","All of today's receipts entered in the app, paper copy in the truck envelope","Today's jobs marked done in Workiz with after photos","Truck parked, locked, keys where they belong"];
+const didCheck=(id,who)=>{const r=(store.get("ck_"+id+"_"+today(),{})||{}).rec;return !!(r&&r.Driver===who)};
+function closingItems(who){
+  const st=store.get("clk_"+who,{in:false});
+  const jobsToday=(st.segs||[[st.wt,st.since]]).some(([w])=>w==="Jobs")||store.get("clkdone_"+who,[]).some(d=>d.start.slice(0,10)===today()&&d.segs.some(([w])=>w==="Jobs"));
+  if(!jobsToday) return [];
+  const out=[];
+  if(didCheck("pre-trip",who)) out.push(["post-trip","Post-trip inspection",didCheck("post-trip",who)]);
+  if(didCheck("tools",who)) out.push(["tools-end","Tool check: end of day",didCheck("tools-end",who)]);
+  out.push(["closing","End of day closing checklist",!!store.get("close_"+who+"_"+today(),{}).done]);
+  return out;
+}
+let clkOverride=false;
+function closingView(){
+  const who=store.get("clkname",""); if(!who) return `${back("clock","Clock")}<h2>End of day closing</h2><div class="card">Pick your name on the clock screen first.</div>`;
+  const k="close_"+who+"_"+today(), st=store.get(k,{c:{}});
+  if(st.done) return `${back("clock","Clock")}<h2>End of day closing</h2><div class="card"><div class="score">✓ Done</div><p>${esc(who)} · ${today()}</p></div><a class="big" href="#clock" style="display:block;text-align:center;text-decoration:none">Back to clock out</a>`;
+  const all=CLOSE_LIST.every((_,i)=>st.c[i]);
+  return `${back("clock","Clock")}<h2>End of day closing</h2><p class="proto">SOP: End of day closing (draft, Zach). Tap each one when it's done.</p>
+  <div class="card">${CLOSE_LIST.map((t,i)=>`<label class="ck"><input type="checkbox" data-close-i="${i}" ${st.c[i]?"checked":""}> ${t}</label>`).join("")}</div>
+  <button class="big" data-close-done ${all?"":"disabled style=\"opacity:.5\""}>Closing done</button>`;
+}
 function clockView(){
   const who=store.get("clkname","");
   const per=payPeriod(), sel=`<select data-clk-name aria-label="Crew member" style="border:1px solid var(--line);font:16px Barlow;padding:8px;border-radius:10px;max-width:60%;flex:none"><option value="">Pick your name</option>${CLOCK_PEOPLE.map(p=>`<option ${p===who?"selected":""}>${p}</option>`).join("")}</select>`;
@@ -346,9 +371,16 @@ function clockView(){
     body=`<div class="card" style="text-align:center"><div class="who">Clocked in since ${clkTime(st.since)}</div><div class="score" id="clkTick" data-since="${st.sinceMs||new Date(st.since.replace(" ","T")).getTime()}" style="font-variant-numeric:tabular-nums">${hms(Date.now()-(st.sinceMs||new Date(st.since.replace(" ","T")).getTime()))}</div>
       <div style="margin-top:6px"><b>${(WORK.find(w=>w[0]===st.wt)||WORK[0])[1]}</b>${n&&c?` · commission ${hm(c)} · non-commission ${hm(n)}`:""}</div></div>
     <p style="margin:14px 0 0;font-weight:700">Switching tasks? Tap what you're doing now:</p>${chips(st.wt,"switch")}
-    ${clkConfirm?`<div class="card" style="margin-top:14px;text-align:center"><b>Clock out at ${clkTime(nowStamp())}?</b>
-      <button class="big" data-clk="out" style="background:#c4442f">Yes, clock me out</button><button class="opt" data-clk="cancel" style="width:100%;justify-content:center;margin-top:8px">Cancel</button></div>`
-     :`<button class="big" data-clk="ask" style="min-height:72px;font-size:28px;background:#c4442f">Clock out</button>`}`;
+    ${(()=>{const items=closingItems(who),left=items.filter(x=>!x[2]),ok=!left.length||clkOverride;
+      const box=items.length?`<div class="card" style="margin-top:14px"><b>${left.length?"Before you clock out":"Closing done ✓"}</b>${items.map(([h,t,d])=>`<a href="#${h}" style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);text-decoration:none;color:inherit;min-height:44px"><span>${d?"✓":"○"} ${t}</span><span class="who">${d?"Done":"Do it ›"}</span></a>`).join("")}</div>`:"";
+      if(clkConfirm) return box+`<div class="card" style="margin-top:14px;text-align:center"><b>Clock out at ${clkTime(nowStamp())}?</b>
+      <button class="big" data-clk="out" style="background:#c4442f">Yes, clock me out</button><button class="opt" data-clk="cancel" style="width:100%;justify-content:center;margin-top:8px">Cancel</button></div>`;
+      return box+(ok?`<button class="big" data-clk="ask" style="min-height:72px;font-size:28px;background:#c4442f">Clock out</button>`
+       :`<button class="big" disabled aria-disabled="true" style="min-height:72px;font-size:28px;background:#c9ccd1;color:#6b7076;cursor:not-allowed">Clock out</button>
+        <p class="proto" style="text-align:center;margin-top:8px">Finish your closing items to clock out.</p>
+        <details style="margin-top:6px"><summary class="who" style="cursor:pointer;min-height:44px;display:flex;align-items:center">Can't finish? Clock out and tell the office</summary>
+        <textarea id="clkWhy" rows="2" placeholder="Why can't you finish? (e.g. no signal, truck still at the dump)" style="width:100%;font:16px Barlow;padding:10px;border-radius:12px;border:1px solid var(--line);margin-top:6px"></textarea>
+        <button class="opt" data-clk="override" style="width:100%;justify-content:center;margin-top:8px">Clock out anyway (office is told)</button></details>`);})()}`;
   }
   const done=store.get("clkdone_"+who,[]).filter(d=>d.start.slice(0,10)===today());
   const list=done.length?`<h3>Today</h3><div class="card">${done.map(d=>{const [c,n]=clkSplit(d);return `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span>${clkTime(d.start)} – ${clkTime(d.end)}</span><span><b>${hm(c+n)}</b>${n?` <small class="who">(${hm(n)} non-commission)</small>`:""}</span></div>`}).join("")}</div>`:"";
@@ -357,6 +389,7 @@ function clockView(){
 }
 const views = {
 clock(){ return clockView(); },
+closing(){ return closingView(); },
 home(){
   return `<div class="hero"><img src="img/logo.jpg" alt="" style="width:100%;max-width:420px;display:block;margin:0 auto 8px"><p style="text-align:center">Everything for your job, in one place.</p></div>
   ${new Date().getDay()===3?`<a class="note" href="#tire-check" style="display:block;text-decoration:none;font-weight:700">Today is Wednesday: tire check for every truck →</a>`:""}
@@ -589,7 +622,11 @@ document.addEventListener("click",e=>{const w=e.target.closest("[data-clk-wt]");
   if(w&&who){if(w.dataset.clkAct==="switch"){const st=store.get("clk_"+who,{});if(st.in&&st.wt!==w.dataset.clkWt)clkTap("Switch",w.dataset.clkWt)}else{store.set("clkwt_"+who,w.dataset.clkWt);render()}return}
   const b=e.target.closest("[data-clk]");if(!b||!who)return;const a=b.dataset.clk;
   if(a==="in")clkTap("Clock in",store.get("clkwt_"+who,WORK_DEFAULT[who]||"Jobs"));
-  else if(a==="ask"){clkConfirm=true;render()} else if(a==="cancel"){clkConfirm=false;render()} else if(a==="out")clkTap("Clock out")});
+  else if(a==="ask"){clkConfirm=true;render()} else if(a==="cancel"){clkConfirm=false;clkOverride=false;render()} else if(a==="out")clkTap("Clock out");
+  else if(a==="override"){const why=(document.getElementById("clkWhy")||{}).value||"";if(why.trim().length<3){document.getElementById("clkWhy").focus();return}clkOverride=why.trim();clkConfirm=true;render()}});
+document.addEventListener("change",e=>{const c=e.target.closest("[data-close-i]");const who=store.get("clkname","");if(!c||!who)return;const k="close_"+who+"_"+today(),st=store.get(k,{c:{}});st.c[c.dataset.closeI]=c.checked;store.set(k,st);const y=window.scrollY;render();window.scrollTo(0,y)});
+document.addEventListener("click",e=>{const d=e.target.closest("[data-close-done]");const who=store.get("clkname","");if(!d||d.disabled||!who)return;const k="close_"+who+"_"+today(),st=store.get(k,{c:{}});
+  st.done=true;store.set(k,st);store.set("fleetq",store.get("fleetq",[]).concat([{id:"close-"+Date.now(),Date:today(),Check:"End of day closing",Truck:store.get("truck","")||"-",Driver:who,Odometer:"",Passed:CLOSE_LIST.length,Failed:0,"Failed items":"",Answers:JSON.stringify(CLOSE_LIST.map(t=>[t,"P",""]))}]));fleetSend();location.hash="#clock"});
 setInterval(()=>{if(location.hash==="#clock"&&!clkConfirm&&document.activeElement?.tagName!=="SELECT"){const y=window.scrollY;render();window.scrollTo(0,y)}},60000);
 window.addEventListener("online",clkSend); clkSend();
 window.addEventListener("online",fleetSend); fleetSend();
