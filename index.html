@@ -361,7 +361,8 @@ function closingView(){
 }
 function clockView(){
   const who=store.get("clkname","");
-  const per=payPeriod(), sel=`<select id="clkName" data-clk-name style="border:1px solid var(--line);font:17px Barlow;padding:10px;border-radius:10px;width:100%;min-height:48px"><option value="">Pick your name</option>${CLOCK_PEOPLE.map(p=>`<option ${p===who?"selected":""}>${p}</option>`).join("")}</select>`;
+  const per=payPeriod(); let sel=`<select id="clkName" data-clk-name style="border:1px solid var(--line);font:17px Barlow;padding:10px;border-radius:10px;width:100%;min-height:48px"><option value="">Pick your name</option>${CLOCK_PEOPLE.map(p=>`<option ${p===who?"selected":""}>${p}</option>`).join("")}</select>`;
+  if(SIGNED) sel=`<div style="font:700 20px Barlow;padding:10px 0">${esc(SIGNED)}</div>`;
   const ph=who?periodMins(who,per):null;
   const pick=`<div class="card" style="padding:18px"><div style="display:flex;align-items:flex-end;gap:16px;justify-content:space-between">
     <div style="min-width:0">${who?`<div style="font:700 28px/1 'Barlow Condensed'" id="clkPer">${hm(ph[0]+ph[1])}</div><div class="who" style="margin-top:6px;line-height:1.35">this pay period<br>${per.label}${ph[1]?`<br>${hm(ph[1])} non-commission`:""}</div>`:`<div class="who">Pick your name to see your hours</div>`}</div>
@@ -618,14 +619,26 @@ document.addEventListener("submit", async e=>{
 // picking a name sets the position; there's no role picker for crews.
 const POSITION={"Brevin Carillo":"Crew Lead","Camden Davis":"Crew Lead","Nolen Atwood":"Helper","Steven Young":"Helper","Zach Thornton":"Manager","Jason Lasko":"Owner"};
 const POS_LABEL={"Helper":"Junk Tech","Crew Lead":"Lead Driver","Manager":"Manager","Owner":"Owner"};
+// ---- Hub sign-in (Cloudflare Access, Dec 8). Cloudflare checks the email before the page loads;
+// here we only turn the signed-in email into a person, so nobody can pick someone else's name.
+// Emails are stored scrambled (sha256 of "legend-hub:"+email), never in plain text.
+const SIGNIN={"911718ba8335cc0b47c9436f":"Jason Lasko","463afec20959537afbdf5f57":"Camden Davis","a7f6f22cbff2edba93d62c91":"Zach Thornton","3229fee40510b6ed77ddf782":"Brevin Carillo","16893b3966c71f710c909414":"Steven Young","8463e86b846b0fc5221b1518":"Nolen Atwood"};
+let SIGNED="";
+async function hubSignin(){
+  try{const r=await fetch("/cdn-cgi/access/get-identity",{credentials:"include"});if(!r.ok)return;
+    const id=await r.json(),em=String(id.email||"").trim().toLowerCase();if(!em)return;
+    const d=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("legend-hub:"+em));
+    const k=[...new Uint8Array(d)].map(b=>b.toString(16).padStart(2,"0")).join("").slice(0,24);
+    if(SIGNIN[k]){SIGNED=SIGNIN[k];store.set("clkname",SIGNED);applyPerson();render()}}catch(e){}
+}
 function applyPerson(){
   const who=store.get("clkname",""), pos=POSITION[who], b=$("#roleBadge"), sel=$("#role");
   if(pos){ sel.value=pos; store.set("role",pos); sel.style.display="none"; b.style.display="flex";
-    b.innerHTML=`<b style="font:700 18px 'Barlow Condensed'">${esc(POS_LABEL[pos])}</b><small style="opacity:.85">${esc(who.split(" ")[0])} · switch</small>`; }
+    b.innerHTML=`<b style="font:700 18px 'Barlow Condensed'">${esc(POS_LABEL[pos])}</b><small style="opacity:.85">${esc(who.split(" ")[0])}${SIGNED?"":" · switch"}</small>`; }
   else { sel.value="Helper"; store.set("role","Helper"); sel.style.display="none"; b.style.display="flex";
     b.innerHTML=`<b style="font:700 18px 'Barlow Condensed'">Pick your name</b><small style="opacity:.85">tap here</small>`; }
 }
-applyPerson();
+applyPerson();hubSignin();
 document.addEventListener("change",e=>{const n=e.target.closest("[data-tc-name]");if(n){store.set("tcname",n.value);render();return}
   const f=e.target.closest("[data-tc-photo]");if(f&&f.files[0]){const t=f.dataset.tcPhoto;(tcPhotos[t]=tcPhotos[t]||{})[f.dataset.i]=f.files[0];const y=window.scrollY;render();window.scrollTo(0,y);return}
   const o=e.target.closest("[data-tc-ok]");if(o){const k=tcKey(o.dataset.tcOk),st=store.get(k,{psi:{}});st.ok=o.checked;store.set(k,st);const y=window.scrollY;render();window.scrollTo(0,y)}});
@@ -637,7 +650,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-tc-send]")
     if(navigator.canShare&&navigator.canShare(data))navigator.share(data).catch(()=>{});else alert("This phone can't send photos from the app. Text them from your camera roll to Zach and Jason.")}});
 $("#role").addEventListener("change",()=>{store.set("role",$("#role").value);render()});
 window.addEventListener("hashchange",render);
-document.addEventListener("change",e=>{const n=e.target.closest("[data-clk-name]");if(n){store.set("clkname",n.value);clkConfirm=false;applyPerson();render()}});
+document.addEventListener("change",e=>{const n=e.target.closest("[data-clk-name]");if(n&&!SIGNED){store.set("clkname",n.value);clkConfirm=false;applyPerson();render()}});
 document.addEventListener("click",e=>{const w=e.target.closest("[data-clk-wt]");const who=store.get("clkname","");
   if(w&&who){if(w.dataset.clkAct==="switch"){const st=store.get("clk_"+who,{});if(st.in&&st.wt!==w.dataset.clkWt)clkTap("Switch",w.dataset.clkWt)}else{store.set("clkwt_"+who,w.dataset.clkWt);render()}return}
   const b=e.target.closest("[data-clk]");if(!b||!who)return;const a=b.dataset.clk;
