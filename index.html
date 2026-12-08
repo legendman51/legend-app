@@ -204,7 +204,8 @@ function ck(id,title,intro,list){
   if(st.step>=n){ const fails=list.map((t,i)=>[t,st.r[i]]).filter(x=>x[1]&&x[1].r==="fail");
     if(!st.rec){ st.rec={id:id+"-"+Date.now(),Date:today(),Check:title,Truck:truck,Driver:other?driver:pick,Odometer:st.odo||"",Passed:n-fails.length,Failed:fails.length,
       "Failed items":fails.map(([t,x])=>t+(x.note?": "+x.note:"")).join("; "),Answers:JSON.stringify(list.map((t,i)=>[t,(st.r[i]||{}).r==="fail"?"F":"P",(st.r[i]||{}).note||""]))};
-      store.set(key,st); store.set("fleetq",store.get("fleetq",[]).concat([st.rec])); setTimeout(fleetSend,0); }
+      store.set(key,st); store.set("fleetq",store.get("fleetq",[]).concat([st.rec])); setTimeout(fleetSend,0);
+      if(id==="tools-end") sharedDone("tools-end",truck,st.rec.Driver); }
     const sent=store.get("fleetsent",[]).includes(st.rec.id);
     const sms="sms:?&body="+encodeURIComponent(`${title} ${truck} ${today()} (${driver}) FAILED: ${st.rec["Failed items"]}`);
     return `${head}<div class="card"><div class="score">${n-fails.length} / ${n}</div><p>passed · ${truck} · ${today()}</p></div>
@@ -339,15 +340,29 @@ function periodMins(who,per){ // Hub clock shifts on this phone in the pay perio
   store.get("clkdone_"+who,[]).filter(d=>d.start.slice(0,10)>=per.start&&d.start.slice(0,10)<=per.end).forEach(add);
   const st=store.get("clk_"+who,{in:false}); if(st.in&&st.since.slice(0,10)>=per.start) add({segs:st.segs||[[st.wt,st.since]]});
   return [c,n];}
+// CLOSE_LIST is the lead driver / manager / owner closing list (Jason, Dec 8). Junk techs get a shorter list (to build next).
 // ---- Closing gate (Jason, Dec 8): Clock out stays gray until today's closing items are done.
 // SOP: content/sops/02-end-of-day-closing.md. Office / training / shop-only days skip it.
-const CLOSE_LIST=["Dump run <b>*</b><br><span class=\"who\">* Unless it's a partial load or the dumps are closed</span>","Fuel top off","Remove personal items and trash from the cab","Unload donate or resell items","Remove any wood, metal or concrete recycling","EOD tool check: tools back on the truck, power tools in the shop","All of today's receipts entered in the app, paper copy in the truck envelope","Today's jobs marked done in Workiz with after photos","Truck locked, keys where they belong"];
+const CLOSE_LIST=["Dump run <b>*</b><br><span class=\"who\">* Unless it's a partial load or the dumps are closed</span>","Fuel top off","Remove personal items and trash from the cab","Unload donate or resell items","Remove any wood, metal or concrete recycling","Send all estimates <b>*</b><br><span class=\"who\">* Make sure each one gets delivered</span>","EOD tool check: tools back on the truck, power tools in the shop","All of today's receipts entered in the app, paper copy in the truck envelope","Today's jobs marked done in Workiz with after photos","Truck locked, keys where they belong"];
 // Receipts live inside the End of day closing checklist (Jason, Dec 8): for leads, the receipts line opens the
 // receipt form and checks itself once they send one or tap "No receipts today".
 const RC_ITEM=CLOSE_LIST.findIndex(t=>/receipts/.test(t));
 // The tools line is the EOD tool check (Jason, Dec 8): it opens that check and only checks itself once it's done today.
 const TOOL_ITEM=CLOSE_LIST.findIndex(t=>/^EOD tool check/.test(t));
-const toolsEndDone=()=>!!(store.get("ck_tools-end_"+today(),{})||{}).rec; // the receipts line in CLOSE_LIST; for people who enter receipts it opens the receipt form
+// Shared across phones by truck (Jason, Dec 8): when anyone finishes the EOD tool check for a truck, every phone on
+// that truck sees it. Stored in the Hub's own Cloudflare storage via /api/done (tools/deploy_hub.sh).
+let SHARED={date:"",list:[]};
+function sharedLoad(){ if(!RC_SITE) return; fetch("/api/done?date="+today()).then(r=>r.ok?r.json():null).then(j=>{ if(!j) return;
+  const before=JSON.stringify(SHARED.list); SHARED={date:today(),list:j};
+  if(JSON.stringify(j)!==before&&location.hash==="#closing"){const y=window.scrollY;render();window.scrollTo(0,y)} }).catch(()=>{}); }
+function sharedDone(check,truck,who){ if(!RC_SITE||!truck) return; const rec={date:today(),check,truck,who,at:Date.now()};
+  SHARED.list=SHARED.list.filter(x=>!(x.check===check&&x.truck===truck)).concat([rec]);
+  fetch("/api/done",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(rec)}).catch(()=>{}); }
+// Who finished today's EOD tool check for this phone's truck: this phone, or anyone on the same truck.
+function toolsEndBy(){ const loc=(store.get("ck_tools-end_"+today(),{})||{}).rec, truck=store.get("truck","");
+  if(loc) return {who:loc.Driver,at:+(loc.id.split("-").pop())||0};
+  return (SHARED.date===today()&&truck&&SHARED.list.find(x=>x.check==="tools-end"&&x.truck===truck))||null; }
+const toolsEndDone=()=>!!toolsEndBy(); // the receipts line in CLOSE_LIST; for people who enter receipts it opens the receipt form
 const rcLead=who=>RC_SITE&&RECEIPTS.leads.includes(who);
 const rcDone=who=>!!store.get("rc_done_"+who+"_"+today(),false)||!!store.get("rc_none_"+who+"_"+today(),false);
 const rcTodayList=who=>store.get("rc_sent",[]).filter(r=>new Date(r.at).toLocaleDateString("en-CA")===today()&&(!r.lead||r.lead===who));
@@ -368,11 +383,13 @@ function closingView(){
   const k="close_"+who+"_"+today(), st=store.get(k,{c:{}});
   if(st.done) return `${back("clock","Clock")}<h2>End of day closing</h2><div class="card"><div class="score">✓ Done</div><p>${esc(who)} · ${today()}</p></div><a class="big" href="#clock" style="display:block;text-align:center;text-decoration:none">Back to clock out</a>`;
   const rl=rcLead(who); if(rl&&!!st.c[RC_ITEM]!==rcDone(who)){st.c[RC_ITEM]=rcDone(who);store.set(k,st);}
+  if(SHARED.date!==today()) sharedLoad();
   if(!!st.c[TOOL_ITEM]!==toolsEndDone()){st.c[TOOL_ITEM]=toolsEndDone();store.set(k,st);}
   const all=CLOSE_LIST.every((_,i)=>st.c[i]);
   return `${back("clock","Clock")}<h2>End of day closing</h2><p class="proto">SOP: End of day closing (draft, Zach). Tap each one when it's done.</p>
   <div class="card">${CLOSE_LIST.map((t,i)=>i===TOOL_ITEM
-    ?`<a href="#tools-end" class="ck" style="display:flex;gap:12px;align-items:center;text-decoration:none;color:inherit"><input type="checkbox" tabindex="-1" aria-hidden="true" ${st.c[i]?"checked":""} style="pointer-events:none;width:24px;height:24px;flex:none;accent-color:var(--g)"><span style="flex:1">${t}</span><b style="white-space:nowrap;color:var(--g)">${st.c[i]?"Done ✓":"Start ›"}</b></a>`
+    ?`<a href="#tools-end" class="ck" style="display:flex;gap:12px;align-items:center;text-decoration:none;color:inherit"><input type="checkbox" tabindex="-1" aria-hidden="true" ${st.c[i]?"checked":""} style="pointer-events:none;width:24px;height:24px;flex:none;accent-color:var(--g)"><span style="flex:1">${t}${(()=>{const b=toolsEndBy();return b?`<br><span class="who">Done by ${esc(String(b.who||"").split(" ")[0])}${b.at?" · "+new Date(b.at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}):""}</span>`:""})()}</span><b style="white-space:nowrap;color:var(--g)">${st.c[i]?"Done ✓":"Start ›"}</b></a>
+    ${!st.c[i]&&!store.get("truck","")?`<label class="ck" style="gap:8px">Which truck are you on today? <select data-truck style="margin-left:auto;border:1px solid var(--line);font:16px Barlow;padding:8px;border-radius:10px"><option value="">Pick</option>${TRUCKS.map(x=>`<option>${x[0]}</option>`).join("")}</select></label>`:""}`
     :rl&&i===RC_ITEM
     ?`<a href="#receipts" class="ck" style="display:flex;gap:12px;align-items:center;text-decoration:none;color:inherit"><input type="checkbox" tabindex="-1" aria-hidden="true" ${st.c[i]?"checked":""} style="pointer-events:none;width:24px;height:24px;flex:none;accent-color:var(--g)"><span style="flex:1">Today's receipts entered in the app, paper copy in the truck envelope</span><b style="white-space:nowrap;color:var(--g)">${st.c[i]?(rcToday(who)?rcToday(who)+" in ✓":"None ✓"):rcToday(who)?rcToday(who)+" in · tap Done ›":"Enter ›"}</b></a>`
     :`<label class="ck"><input type="checkbox" data-close-i="${i}" ${st.c[i]?"checked":""}><span>${t}</span></label>`).join("")}</div>
@@ -685,6 +702,7 @@ document.addEventListener("click",e=>{const w=e.target.closest("[data-clk-wt]");
 document.addEventListener("change",e=>{const c=e.target.closest("[data-close-i]");const who=store.get("clkname","");if(!c||!who)return;const k="close_"+who+"_"+today(),st=store.get(k,{c:{}});st.c[c.dataset.closeI]=c.checked;store.set(k,st);const y=window.scrollY;render();window.scrollTo(0,y)});
 document.addEventListener("click",e=>{const d=e.target.closest("[data-close-done]");const who=store.get("clkname","");if(!d||d.disabled||!who)return;const k="close_"+who+"_"+today(),st=store.get(k,{c:{}});
   st.done=true;store.set(k,st);store.set("fleetq",store.get("fleetq",[]).concat([{id:"close-"+Date.now(),Date:today(),Check:"End of day closing",Truck:store.get("truck","")||"-",Driver:who,Odometer:"",Passed:CLOSE_LIST.length,Failed:0,"Failed items":"",Answers:JSON.stringify(CLOSE_LIST.map(t=>[t,"P",""]))}]));fleetSend();location.hash="#clock"});
+setInterval(()=>{if(location.hash==="#closing")sharedLoad()},20000);
 setInterval(()=>{if(location.hash==="#clock"&&!clkConfirm&&document.activeElement?.tagName!=="SELECT"){const y=window.scrollY;render();window.scrollTo(0,y)}},60000);
 window.addEventListener("online",clkSend); clkSend();
 window.addEventListener("online",fleetSend); fleetSend();
