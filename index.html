@@ -113,7 +113,11 @@ const TOOLS=["Dolly","Trash cans (2)","Trash can rollers (2)","Wrecking bar","Du
 const TRUCKS=[["White","Isuzu box truck","Front 85 · Rear 85 psi","14,500 lb"],["Blue","Ford F-550","Front 95 · Rear 100 psi","18,000 lb"],["Green","Ford F-550","Front 95 · Rear 100 psi","18,000 lb"],["Gray","Ford F-350","Front 60 · Rear 80 · Spare 80 psi","11,500 lb"],["Black trailer","Liberty dump","80 psi","15,400 lb"],["Green trailer","MAXXED dump","90 psi","14,000 lb"]];
 // Truck Receipts shows only on the private Cloudflare site (not the old public GitHub copy) until go-live.
 const RC_SITE = /pages\.dev$|legendjunkremoval\.com$/.test(location.hostname);
-const isLead = () => ["Crew Lead","Manager","Owner"].includes($("#role").value);
+// Access goes up with position: each level sees everything below it plus its own (Jason, Dec 8).
+// Junk Tech < Lead Driver < Manager < Owner. A screen names the LOWEST position that can see it.
+const RANK={"Helper":1,"Crew Lead":2,"Manager":3,"Owner":4};
+const atLeast = min => (RANK[$("#role").value]||1) >= RANK[min];
+const isLead = () => atLeast("Crew Lead");
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 // Receipt form "Legend - Truck Receipts" (legend-sync/legend_sync/receipts.py). Fill `post` and `entries`
 // from: python -m legend_sync receipts-config   (option text must match the form exactly)
@@ -401,7 +405,7 @@ home(){
   <div class="grid">${TILES.filter(t=>(t[4]!=="lead"||isLead())&&(t[0]!=="receipts"||RC_SITE)).map(([id,t,s,k])=>`<a class="tile ${k==="live"?"live":k==="soon"?"soon":""}" href="#${id}"><b>${t}</b><span>${s}</span>${k==="soon"?'<span class="tag">Coming soon</span>':''}</a>`).join("")}</div>`;
 },
 training(){
-  const mgr = ["Manager","Owner"].includes($("#role").value);
+  const mgr = atLeast("Manager");
   const items = [
     ["values","Who we are","Mission, TEAM values, our 4 promises"],
     ["before-day-1","Before your first day","Paperwork to bring, filled out"],
