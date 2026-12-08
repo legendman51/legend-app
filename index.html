@@ -338,7 +338,11 @@ function periodMins(who,per){ // Hub clock shifts on this phone in the pay perio
 // ---- Closing gate (Jason, Dec 8): Clock out stays gray until today's closing items are done.
 // SOP: content/sops/02-end-of-day-closing.md. Office / training / shop-only days skip it.
 const CLOSE_LIST=["Truck emptied (dump or recycle run done), or the load is noted for tomorrow","Truck bed swept, trash out of the cab","Donations and customer items dropped off","Tools back on the truck or in the shop, batteries on chargers","All of today's receipts entered in the app, paper copy in the truck envelope","Today's jobs marked done in Workiz with after photos","Truck parked, locked, keys where they belong"];
-// Receipts live on the clock screen (Jason, Dec 8): leads enter today's receipts, or tap "No receipts today", before clocking out.
+// Receipts live inside the End of day closing checklist (Jason, Dec 8): for leads, the receipts line opens the
+// receipt form and checks itself once they send one or tap "No receipts today".
+const RC_ITEM=4; // the receipts line in CLOSE_LIST; for people who enter receipts it opens the receipt form
+const rcLead=who=>RC_SITE&&RECEIPTS.leads.includes(who);
+const rcDone=who=>rcToday(who)>0||!!store.get("rc_none_"+who+"_"+today(),false);
 const rcToday=who=>store.get("rc_sent",[]).filter(r=>new Date(r.at).toLocaleDateString("en-CA")===today()&&(!r.lead||r.lead===who)).length;
 const didCheck=(id,who)=>{const r=(store.get("ck_"+id+"_"+today(),{})||{}).rec;return !!(r&&r.Driver===who)};
 function closingItems(who){
@@ -348,7 +352,6 @@ function closingItems(who){
   const out=[];
   if(didCheck("pre-trip",who)) out.push(["post-trip","Post-trip inspection",didCheck("post-trip",who)]);
   if(didCheck("tools",who)) out.push(["tools-end","Tool check: end of day",didCheck("tools-end",who)]);
-  if(RC_SITE&&RECEIPTS.leads.includes(who)){const n=rcToday(who);out.push(["receipts",n?`Truck receipts (${n} sent)`:"Truck receipts",n>0||!!store.get("rc_none_"+who+"_"+today(),false)]);}
   out.push(["closing","End of day closing checklist",!!store.get("close_"+who+"_"+today(),{}).done]);
   return out;
 }
@@ -357,9 +360,12 @@ function closingView(){
   const who=store.get("clkname",""); if(!who) return `${back("clock","Clock")}<h2>End of day closing</h2><div class="card">Pick your name on the clock screen first.</div>`;
   const k="close_"+who+"_"+today(), st=store.get(k,{c:{}});
   if(st.done) return `${back("clock","Clock")}<h2>End of day closing</h2><div class="card"><div class="score">✓ Done</div><p>${esc(who)} · ${today()}</p></div><a class="big" href="#clock" style="display:block;text-align:center;text-decoration:none">Back to clock out</a>`;
+  const rl=rcLead(who); if(rl&&!!st.c[RC_ITEM]!==rcDone(who)){st.c[RC_ITEM]=rcDone(who);store.set(k,st);}
   const all=CLOSE_LIST.every((_,i)=>st.c[i]);
   return `${back("clock","Clock")}<h2>End of day closing</h2><p class="proto">SOP: End of day closing (draft, Zach). Tap each one when it's done.</p>
-  <div class="card">${CLOSE_LIST.map((t,i)=>`<label class="ck"><input type="checkbox" data-close-i="${i}" ${st.c[i]?"checked":""}> ${t}</label>`).join("")}</div>
+  <div class="card">${CLOSE_LIST.map((t,i)=>rl&&i===RC_ITEM
+    ?`<a href="#receipts" class="ck" style="display:flex;gap:12px;align-items:center;text-decoration:none;color:inherit"><input type="checkbox" tabindex="-1" aria-hidden="true" ${st.c[i]?"checked":""} style="pointer-events:none;width:24px;height:24px;flex:none;accent-color:var(--g)"><span style="flex:1">Today's receipts entered in the app, paper copy in the truck envelope</span><b style="white-space:nowrap;color:var(--g)">${st.c[i]?(rcToday(who)?rcToday(who)+" sent ✓":"None ✓"):"Enter ›"}</b></a>`
+    :`<label class="ck"><input type="checkbox" data-close-i="${i}" ${st.c[i]?"checked":""}> ${t}</label>`).join("")}</div>
   <button class="big" data-close-done ${all?"":"disabled style=\"opacity:.5\""}>Closing done</button>`;
 }
 function clockView(){
@@ -515,10 +521,10 @@ receipts(){
   const sent = store.get("rc_sent", []).slice(0, 8);
   const msg = rcMsg; rcMsg = "";
   const nToday = mine ? rcToday(mine) : 0, none = mine && store.get("rc_none_"+mine+"_"+today(), false);
-  return `${back("clock","Clock")}<h2>Truck Receipts</h2>
+  return `${back("closing","Closing checklist")}<h2>Truck Receipts</h2>
   <p>One entry per receipt, end of every day. Keep the paper receipt in the truck envelope.</p>
   ${msg}
-  ${mine ? (nToday ? `<a class="big" href="#clock" style="display:flex;align-items:center;justify-content:center;text-decoration:none;margin:0 0 14px">Done: ${nToday} sent today. Back to clock out</a>`
+  ${mine ? (nToday ? `<a class="big" href="#closing" style="display:flex;align-items:center;justify-content:center;text-decoration:none;margin:0 0 14px">Done: ${nToday} sent today. Back to checklist</a>`
     : none ? `<div class="ok-box" style="margin-bottom:14px">Marked: no receipts today. Got one after all? Enter it below.</div>`
     : `<button class="opt" data-rc-none style="width:100%;justify-content:center;min-height:52px;margin-bottom:14px">No receipts today</button>`) : ""}
   <form class="card" id="rcForm" novalidate>
@@ -594,7 +600,7 @@ document.addEventListener("change",e=>{const k=e.target.closest("[data-ck]");if(
   const t=e.target.closest("[data-truck]");if(t){store.set("truck",t.value);render();return}const c=e.target.closest("[data-pre]");if(c){const d=store.get("pre",{});d[c.dataset.pre]=c.checked;store.set("pre",d)}});
 function rcRead(){ if(!$("#rcForm")) return; Object.assign(rcDraft,{lead:$("#rcLead").value,date:$("#rcDate").value,truck:$("#rcTruck").value,amount:$("#rcAmt").value.trim(),notes:$("#rcNotes").value.trim()}); }
 document.addEventListener("input",e=>{ if(e.target.closest("#rcForm")){ rcRead(); if(e.target.id==="rcAmt") rcHigh=false; } });
-document.addEventListener("click",e=>{ if(e.target.closest("[data-rc-none]")){ const me=store.get("clkname",""); store.set("rc_none_"+me+"_"+today(),true); location.hash="#clock"; return; } const b=e.target.closest("[data-rt]"); if(!b) return; rcRead(); rcDraft.type=b.dataset.rt; rcHigh=false; const y=window.scrollY; render(); window.scrollTo(0,y); });
+document.addEventListener("click",e=>{ if(e.target.closest("[data-rc-none]")){ const me=store.get("clkname",""); store.set("rc_none_"+me+"_"+today(),true); location.hash="#closing"; return; } const b=e.target.closest("[data-rt]"); if(!b) return; rcRead(); rcDraft.type=b.dataset.rt; rcHigh=false; const y=window.scrollY; render(); window.scrollTo(0,y); });
 document.addEventListener("submit", async e=>{
   if(e.target.id!=="rcForm") return;
   e.preventDefault(); rcRead();
