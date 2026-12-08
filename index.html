@@ -341,7 +341,7 @@ function periodMins(who,per){ // Hub clock shifts on this phone in the pay perio
   return [c,n];}
 // ---- Closing gate (Jason, Dec 8): Clock out stays gray until today's closing items are done.
 // SOP: content/sops/02-end-of-day-closing.md. Office / training / shop-only days skip it.
-const CLOSE_LIST=["Dump run <b>*</b><br><span class=\"who\">* Unless it's a partial load or the dumps are closed</span>","Fuel top off","Remove personal items and trash from the cab","Donations and customer items dropped off","EOD tool check: tools back on the truck, power tools in the shop","All of today's receipts entered in the app, paper copy in the truck envelope","Today's jobs marked done in Workiz with after photos","Truck locked, keys where they belong"];
+const CLOSE_LIST=["Dump run <b>*</b><br><span class=\"who\">* Unless it's a partial load or the dumps are closed</span>","Fuel top off","Remove personal items and trash from the cab","Unload donate / resell items","Remove any wood, metal or concrete recycling","EOD tool check: tools back on the truck, power tools in the shop","All of today's receipts entered in the app, paper copy in the truck envelope","Today's jobs marked done in Workiz with after photos","Truck locked, keys where they belong"];
 // Receipts live inside the End of day closing checklist (Jason, Dec 8): for leads, the receipts line opens the
 // receipt form and checks itself once they send one or tap "No receipts today".
 const RC_ITEM=CLOSE_LIST.findIndex(t=>/receipts/.test(t));
