@@ -100,7 +100,7 @@ const back = (to="home", label="Home") => `<a class="back" href="#${to}">‹ ${l
 const D = '<span class="d">draft</span>';
 
 const TILES = [
-  ["clock","Clock in / out","Start and end your shift","live"],
+  ["clock","Clock in / out","Start and end your shift","live"],["manage","Management","Edit hours, fix missed clock-outs","live2","mgr"],
   ["training","Training &amp; Onboarding","Your first week, the test, how we work","live"],
   ["checklists","Trucks &amp; Checklists","Pre-trip, post-trip, tools","live2"],
   ["pricing","Pricing tool","Build a quote: junk, demo, labor, add-ons","live2"],["sops","SOPs","How we do every job","partial"],["safety","Safety","PPE, stop-work, incidents","soon"],
@@ -306,6 +306,8 @@ setInterval(()=>{const el=document.getElementById("clkTick");if(el){const v=hms(
 // Instant sync (Jason, Dec 8): after a receipt or a clock-out reaches the Google Form, ask the Hub's own server
 // (tools/deploy_hub.sh, /api/sync) to start that legend-sync task, so the profit sheet updates in about a minute.
 const hubSync=task=>{ if(RC_SITE) fetch("/api/sync",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({task})}).catch(()=>{}); };
+// Every clock event is also saved to the Hub's shared storage (/api/clock) so the Management screen sees all phones.
+const clkMirror=ev=>{ if(RC_SITE) fetch("/api/clock",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(ev)}).catch(()=>{}); };
 function clkSend(){
   const q=store.get("clkq",[]); if(!q.length||!CLOCK.entries) return;
   const url=CLOCK.uri.replace(/viewform.*$/,"formResponse");
@@ -319,7 +321,7 @@ function clkTap(action,wt){
   if(action==="Clock in"&&st.in) return; if(action!=="Clock in"&&!st.in) return;
   const ev={"Event ID":who.split(" ")[0]+"-"+Date.now(),Person:who,Action:action,"Work type":wt||st.wt,Time:at};
   if(action==="Clock out"){const left=closingItems(who).filter(x=>!x[2]);if(left.length)ev.Note="CLOSING NOT DONE ("+left.map(x=>x[1]).join(", ")+"): "+(clkOverride||"");clkOverride=false}
-  store.set("clkq",store.get("clkq",[]).concat([ev]));
+  store.set("clkq",store.get("clkq",[]).concat([ev])); clkMirror(ev);
   const segs=st.segs||[];
   if(action==="Clock in") store.set("clk_"+who,{in:true,since:at,sinceMs:Date.now(),wt,segs:[[wt,at]]});
   else if(action==="Switch"){segs.push([wt,at]);store.set("clk_"+who,{...st,wt,segs})}
@@ -395,6 +397,86 @@ function closingView(){
     :`<label class="ck"><input type="checkbox" data-close-i="${i}" ${st.c[i]?"checked":""}><span>${t}</span></label>`).join("")}</div>
   <button class="big" data-close-done ${all?"":"disabled style=\"opacity:.5\""}>Closing done</button>`;
 }
+// ---- Management (Jason, Dec 9): Zach and Jason fix hours. Fixes are posted to the Time Clock form as
+// Edit / Delete events (or Clock in + out with "Added by"); legend-sync applies them (timeclock.apply_edits).
+let MT={per:0,events:null,loading:false,edit:"",adding:false,msg:""};
+const mgrName=()=>store.get("clkname","");
+function mtLoad(){ const per=payPeriod(new Date(Date.now()-MT.per*14*864e5)); MT.loading=true;
+  fetch(`/api/clock?from=${per.start}&to=${per.end}`).then(r=>r.ok?r.json():[]).then(j=>{MT.events=j;MT.loading=false;if(location.hash==="#mtime")render()})
+  .catch(()=>{MT.events=[];MT.loading=false;if(location.hash==="#mtime")render()}); }
+function mtShifts(evs){ // same rules as legend-sync: apply edits/deletes, then pair clock in / out per person
+  const fx=evs.filter(e=>e.Action==="Edit"||e.Action==="Delete").sort((a,b)=>a["Event ID"]<b["Event ID"]?-1:1);
+  let ev=evs.filter(e=>e.Action!=="Edit"&&e.Action!=="Delete").map(e=>({...e}));const touched=new Set(ev.filter(e=>(e.Note||"").startsWith("Added by")).map(e=>e["Event ID"]));
+  fx.forEach(f=>{const id=(f.Note||"").split("|")[0].trim(),t=ev.find(e=>e["Event ID"]===id);if(!t)return;touched.add(id);if(f.Action==="Delete")ev=ev.filter(e=>e!==t);else t.Time=f.Time});
+  const by={};ev.forEach(e=>(by[e.Person]=by[e.Person]||[]).push(e));const out=[];
+  Object.entries(by).forEach(([p,l])=>{l.sort((a,b)=>a.Time<b.Time?-1:a.Time>b.Time?1:(a.Action==="Clock in"?-1:1));let cur=null;
+    l.forEach(e=>{if(e.Action==="Clock in"){if(!cur)cur={person:p,in:e,out:null,edited:touched.has(e["Event ID"])}}
+      else if(e.Action==="Clock out"){if(cur){cur.out=e;cur.edited=cur.edited||touched.has(e["Event ID"]);out.push(cur);cur=null}else out.push({person:p,in:null,out:e,edited:touched.has(e["Event ID"])})}});
+    if(cur)out.push(cur)});
+  return out.sort((a,b)=>((a.in||a.out).Time<(b.in||b.out).Time?1:-1)); }
+function mtPost(evs){ // send manager events to the Time Clock form + shared storage, then refresh the sheet
+  store.set("clkq",store.get("clkq",[]).concat(evs)); evs.forEach(clkMirror); clkSend(); setTimeout(()=>hubSync("timeclock"),4000);
+  MT.events=(MT.events||[]).concat(evs); }
+const mtId=()=>"M-"+Date.now()+"-"+Math.random().toString(36).slice(2,6);
+const toLocal=t=>t?t.replace(" ","T"):"", fromLocal=v=>v?v.replace("T"," ").slice(0,16):"";
+function manageView(){
+  if(!atLeast("Manager")) return `${back()}<h2>Management</h2><div class="card">Managers only. Pick your name on the clock screen.</div>`;
+  return `${back()}<h2>Management</h2><div class="grid"><a class="tile live" href="#mtime"><b>Time clock</b><span>Edit or add anyone's hours</span></a></div>`;
+}
+function mtimeView(){
+  if(!atLeast("Manager")) return `${back()}<h2>Time clock</h2><div class="card">Managers only.</div>`;
+  if(!MT.events&&!MT.loading) mtLoad();
+  const per=payPeriod(new Date(Date.now()-MT.per*14*864e5)), msg=MT.msg; MT.msg="";
+  const inp="width:100%;font:16px Barlow;padding:10px;border-radius:10px;border:1px solid var(--line);margin:4px 0 8px";
+  const sh=MT.events?mtShifts(MT.events).filter(x=>{const d=(x.in||x.out).Time.slice(0,10);return d>=per.start&&d<=per.end}):[];
+  const tot={};sh.forEach(x=>{if(x.in&&x.out)tot[x.person]=(tot[x.person]||0)+clkMins(x.in.Time,x.out.Time)});
+  const add=MT.adding?`<div class="card"><b>Add a shift</b>
+    <label class="fld">Person</label><select id="mtP" style="${inp}">${CLOCK_PEOPLE.map(p=>`<option>${p}</option>`).join("")}</select>
+    <label class="fld">Work</label><select id="mtW" style="${inp}">${WORK.map(w=>`<option value="${w[0]}">${w[1]}</option>`).join("")}</select>
+    <label class="fld">Clock in</label><input id="mtI" type="datetime-local" style="${inp}">
+    <label class="fld">Clock out</label><input id="mtO" type="datetime-local" style="${inp}">
+    <div id="mtErr"></div><button class="big" data-mt="addsave">Save shift</button><button class="opt" data-mt="addcancel" style="width:100%;justify-content:center;margin-top:8px">Cancel</button></div>`
+    :`<button class="big" data-mt="add">+ Add a shift</button>`;
+  const row=(x,i)=>{const id="s"+i, open=MT.edit===id, a=x.in?x.in.Time:"", b=x.out?x.out.Time:"";
+    const hrs=x.in&&x.out?hm(clkMins(a,b)):x.in?"still clocked in / no clock out":"clock out with no clock in";
+    return `<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center">
+      <div><b>${esc(x.person)}</b>${x.edited?` <span class="who">· edited</span>`:""}<br><span class="who">${(a||b).slice(5,10)} · ${a?clkTime(a):"?"} – ${b?clkTime(b):"?"} · ${hrs}</span></div>
+      <button class="opt" data-mt="edit" data-i="${id}" style="min-height:44px">${open?"Close":"Edit"}</button></div>
+      ${open?`<label class="fld">Clock in</label><input id="mtI_${id}" type="datetime-local" value="${toLocal(a)}" style="${inp}">
+        <label class="fld">Clock out</label><input id="mtO_${id}" type="datetime-local" value="${toLocal(b)}" style="${inp}">
+        <button class="big" data-mt="save" data-i="${id}">Save changes</button>
+        <button class="opt" data-mt="del" data-i="${id}" style="width:100%;justify-content:center;margin-top:8px;color:#c4442f">Delete this shift</button>`:""}</div>`};
+  MT.view=sh;
+  return `${back("manage","Management")}<h2>Time clock</h2>
+  <div style="display:flex;gap:8px;margin-bottom:10px"><button class="opt ${MT.per===0?"sel":""}" data-mt="per" data-p="0">This pay period</button><button class="opt ${MT.per===1?"sel":""}" data-mt="per" data-p="1">Last pay period</button></div>
+  <p class="who">${per.label}</p>${msg}
+  ${Object.keys(tot).length?`<div class="card"><b>Hours</b><table style="margin-top:6px">${Object.entries(tot).map(([p,m])=>`<tr><td>${esc(p)}</td><td style="text-align:right">${hm(m)}</td></tr>`).join("")}</table></div>`:""}
+  ${add}
+  <div class="card">${MT.loading&&!MT.events?"Loading…":sh.length?sh.map(row).join(""):"No Hub clock-ins in this pay period yet."}</div>
+  <p class="proto">Shows Hub clock-ins from Dec 9, 2026 on. Changes go to the Time Clock tab in the profit sheet within a minute or two, marked "edited by manager".</p>`;
+}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-mt]");if(!b)return;const a=b.dataset.mt,me=mgrName(),y=window.scrollY;
+  if(a==="per"){MT.per=+b.dataset.p;MT.events=null;MT.edit="";render();return}
+  if(a==="add"){MT.adding=true;render();window.scrollTo(0,y);return}
+  if(a==="addcancel"){MT.adding=false;render();window.scrollTo(0,y);return}
+  if(a==="edit"){MT.edit=MT.edit===b.dataset.i?"":b.dataset.i;render();window.scrollTo(0,y);return}
+  if(a==="addsave"){const p=$("#mtP").value,w=$("#mtW").value,i=fromLocal($("#mtI").value),o=fromLocal($("#mtO").value);
+    if(!i||!o||o<=i){$("#mtErr").innerHTML=`<p class="err">Pick a clock in and a later clock out.</p>`;return}
+    const n="Added by "+me;mtPost([{"Event ID":mtId(),Person:p,Action:"Clock in","Work type":w,Time:i,Note:n},{"Event ID":mtId(),Person:p,Action:"Clock out","Work type":w,Time:o,Note:n}]);
+    MT.adding=false;MT.msg=`<div class="ok-box">Added ${esc(p)}: ${clkTime(i)} – ${clkTime(o)} on ${i.slice(5,10)}.</div>`;render();return}
+  const x=(MT.view||[])[+String(b.dataset.i).slice(1)];if(!x)return;
+  if(a==="save"){const i=fromLocal($("#mtI_"+b.dataset.i).value),o=fromLocal($("#mtO_"+b.dataset.i).value),evs=[],by=" | by "+me;
+    if(i&&o&&o<=i){alert("Clock out has to be after clock in.");return}
+    if(x.in&&i&&i!==x.in.Time)evs.push({"Event ID":mtId(),Person:x.person,Action:"Edit",Time:i,Note:x.in["Event ID"]+by});
+    if(!x.in&&i)evs.push({"Event ID":mtId(),Person:x.person,Action:"Clock in","Work type":"Jobs",Time:i,Note:"Added by "+me});
+    if(x.out&&o&&o!==x.out.Time)evs.push({"Event ID":mtId(),Person:x.person,Action:"Edit",Time:o,Note:x.out["Event ID"]+by});
+    if(!x.out&&o)evs.push({"Event ID":mtId(),Person:x.person,Action:"Clock out","Work type":(x.in&&x.in["Work type"])||"Jobs",Time:o,Note:"Added by "+me});
+    if(!evs.length){MT.edit="";render();return}
+    mtPost(evs);MT.edit="";MT.msg=`<div class="ok-box">Saved ${esc(x.person)}'s shift.</div>`;render();return}
+  if(a==="del"){if(!confirm(`Delete ${x.person}'s shift? The office sheet will drop it.`))return;
+    mtPost([x.in,x.out].filter(Boolean).map(t=>({"Event ID":mtId(),Person:x.person,Action:"Delete",Time:t.Time,Note:t["Event ID"]+" | by "+me})));
+    MT.edit="";MT.msg=`<div class="ok-box">Deleted.</div>`;render();return}
+});
 function clockView(){
   const who=store.get("clkname","");
   const per=payPeriod(); let sel=`<select id="clkName" data-clk-name style="border:1px solid var(--line);font:17px Barlow;padding:10px;border-radius:10px;width:100%;min-height:48px"><option value="">Pick your name</option>${CLOCK_PEOPLE.map(p=>`<option ${p===who?"selected":""}>${p}</option>`).join("")}</select>`;
@@ -434,12 +516,14 @@ function clockView(){
 }
 const views = {
 clock(){ return clockView(); },
+manage(){ return manageView(); },
+mtime(){ return mtimeView(); },
 closing(){ return closingView(); },
 home(){
   return `<div class="hero"><img src="img/logo.jpg" alt="" style="width:100%;max-width:420px;display:block;margin:0 auto 8px"><p style="text-align:center">Everything for your job, in one place.</p></div>
   ${new Date().getDay()===3?`<a class="note" href="#tire-check" style="display:block;text-decoration:none;font-weight:700">Today is Wednesday: tire check for every truck →</a>`:""}
   <p class="proto">Prototype · updated ${UPDATED} · this link always shows the latest version</p>
-  <div class="grid">${TILES.filter(t=>(t[4]!=="lead"||isLead())&&(t[0]!=="receipts"||RC_SITE)).map(([id,t,s,k])=>`<a class="tile ${k==="live"?"live":k==="soon"?"soon":""}" href="#${id}"><b>${t}</b><span>${s}</span>${k==="soon"?'<span class="tag">Coming soon</span>':''}</a>`).join("")}</div>`;
+  <div class="grid">${TILES.filter(t=>(t[4]!=="lead"||isLead())&&(t[4]!=="mgr"||atLeast("Manager"))&&(t[0]!=="receipts"||RC_SITE)).map(([id,t,s,k])=>`<a class="tile ${k==="live"?"live":k==="soon"?"soon":""}" href="#${id}"><b>${t}</b><span>${s}</span>${k==="soon"?'<span class="tag">Coming soon</span>':''}</a>`).join("")}</div>`;
 },
 training(){
   const mgr = atLeast("Manager");
