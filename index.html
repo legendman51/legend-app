@@ -98,6 +98,12 @@ const QUIZ = [{"s": "Safety", "q": "When must you wear eye protection?", "o": ["
 const UPDATED = "Dec 8, 2026";
 const $ = s => document.querySelector(s);
 const store = { get(k,d){ try{ return JSON.parse(localStorage.getItem("lh2_"+k)) ?? d }catch(e){ return d } }, set(k,v){ try{ localStorage.setItem("lh2_"+k, JSON.stringify(v)) }catch(e){} } };
+// Practice reset (Jason, Dec 8): on the next open, every phone forgets practice clock-ins, checklists,
+// receipts flags and queued sends. Keeps who you are, your truck pick, training and the SOP cache.
+// Change PRACTICE_RESET to wipe again (e.g. at go-live Friday).
+const PRACTICE_RESET="2026-12-08b";
+if(store.get("practice_reset","")!==PRACTICE_RESET){ const keep=/^lh2_(clkname|role|driver|driverOther|tcname|sops_cache|quiz|graded|quote|practice_reset)$/;
+  Object.keys(localStorage).filter(k=>k.startsWith("lh2_")&&!keep.test(k)).forEach(k=>localStorage.removeItem(k)); store.set("practice_reset",PRACTICE_RESET); }
 const back = (to="home", label="Home") => `<a class="back" href="#${to}">‹ ${label}</a>`;
 const D = '<span class="d">draft</span>';
 
