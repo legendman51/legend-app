@@ -350,6 +350,14 @@ function periodMins(who,per){ // Hub clock shifts on this phone in the pay perio
 const CLOSE_LIST=["Dump run <b>*</b><br><span class=\"who\">* Unless it's a partial load or the dumps are closed</span>","Fuel top off","Remove personal items and trash from the cab","Unload donate or resell items","Remove any wood, metal or concrete recycling","EOD tool check: tools back on the truck, power tools in the shop","All of today's receipts entered in the app, paper copy in the truck envelope","Today's jobs marked done in Workiz with after photos","Truck locked, keys where they belong","Send all estimates <b>*</b><br><span class=\"who\">* Make sure each one gets delivered</span>"];
 // Receipts live inside the End of day closing checklist (Jason, Dec 8): for leads, the receipts line opens the
 // receipt form and checks itself once they send one or tap "No receipts today".
+// Junk techs (Jason, Dec 9): everything the leads have minus dump run, fuel, receipts and estimates, plus a photo
+// of the back of the truck (after the recycling line).
+const PHOTO_ITEM_TEXT="Take a photo of the back of the truck";
+function closeList(who){ if((RANK[POSITION[who]]||1)>=RANK["Crew Lead"]) return CLOSE_LIST;
+  const l=CLOSE_LIST.filter(t=>!/^Dump run|^Fuel top off|^Send all estimates|receipts/.test(t)), r=l.findIndex(t=>/recycling/.test(t));
+  l.splice(r+1,0,PHOTO_ITEM_TEXT); return l; }
+let closePhoto=null; // the photo itself stays on the phone (shared by text); the line checks once it's taken
+const plain=t=>String(t).replace(/<br>.*$/,"").replace(/<[^>]+>/g,"");
 const RC_ITEM=CLOSE_LIST.findIndex(t=>/receipts/.test(t));
 // The tools line is the EOD tool check (Jason, Dec 8): it opens that check and only checks itself once it's done today.
 const TOOL_ITEM=CLOSE_LIST.findIndex(t=>/^EOD tool check/.test(t));
@@ -386,15 +394,20 @@ function closingView(){
   const who=store.get("clkname",""); if(!who) return `${back("clock","Clock")}<h2>End of day closing</h2><div class="card">Pick your name on the clock screen first.</div>`;
   const k="close_"+who+"_"+today(), st=store.get(k,{c:{}});
   if(st.done) return `${back("clock","Clock")}<h2>End of day closing</h2><div class="card"><div class="score">✓ Done</div><p>${esc(who)} · ${today()}</p></div><a class="big" href="#clock" style="display:block;text-align:center;text-decoration:none">Back to clock out</a>`;
-  const rl=rcLead(who); if(rl&&!!st.c[RC_ITEM]!==rcDone(who)){st.c[RC_ITEM]=rcDone(who);store.set(k,st);}
+  const L=closeList(who), RCI=L.findIndex(t=>/receipts/.test(t)), TLI=L.findIndex(t=>/^EOD tool check/.test(t)), PHI=L.indexOf(PHOTO_ITEM_TEXT);
+  const rl=rcLead(who)&&RCI>=0; if(rl&&!!st.c[RCI]!==rcDone(who)){st.c[RCI]=rcDone(who);store.set(k,st);}
   if(SHARED.date!==today()) sharedLoad();
-  if(!!st.c[TOOL_ITEM]!==toolsEndDone()){st.c[TOOL_ITEM]=toolsEndDone();store.set(k,st);}
-  const all=CLOSE_LIST.every((_,i)=>st.c[i]);
+  if(!!st.c[TLI]!==toolsEndDone()){st.c[TLI]=toolsEndDone();store.set(k,st);}
+  const ph=PHI>=0&&!!store.get("closephoto_"+who+"_"+today(),false); if(PHI>=0&&!!st.c[PHI]!==ph){st.c[PHI]=ph;store.set(k,st);}
+  const all=L.every((_,i)=>st.c[i]);
   return `${back("clock","Clock")}<h2>End of day closing</h2><p class="proto">SOP: End of day closing (draft, Zach). Tap each one when it's done.</p>
-  <div class="card">${CLOSE_LIST.map((t,i)=>i===TOOL_ITEM
+  <div class="card">${L.map((t,i)=>i===PHI
+    ?`<label class="ck" style="cursor:pointer"><input type="checkbox" tabindex="-1" aria-hidden="true" ${st.c[i]?"checked":""} style="pointer-events:none;width:24px;height:24px;flex:none;accent-color:var(--g)"><span style="flex:1">${t}</span><b style="white-space:nowrap;color:var(--g)">${st.c[i]?"Retake":"📷 Take photo ›"}</b><input type="file" accept="image/*" capture="environment" data-close-photo style="display:none"></label>
+      ${st.c[i]?`<button class="opt" data-close-photo-share style="width:100%;justify-content:center;margin:6px 0 8px">Send the photo to Zach and Jason</button>`:""}`
+    :i===TLI
     ?`<a href="#tools-end" class="ck" style="display:flex;gap:12px;align-items:center;text-decoration:none;color:inherit"><input type="checkbox" tabindex="-1" aria-hidden="true" ${st.c[i]?"checked":""} style="pointer-events:none;width:24px;height:24px;flex:none;accent-color:var(--g)"><span style="flex:1">${t}${(()=>{const b=toolsEndBy();return b?`<br><span class="who">Done by ${esc(String(b.who||"").split(" ")[0])}${b.at?" · "+new Date(b.at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}):""}</span>`:""})()}</span><b style="white-space:nowrap;color:var(--g)">${st.c[i]?"Done ✓":"Start ›"}</b></a>
     ${!st.c[i]&&!store.get("truck","")?`<label class="ck" style="gap:8px">Which truck are you on today? <select data-truck style="margin-left:auto;border:1px solid var(--line);font:16px Barlow;padding:8px;border-radius:10px"><option value="">Pick</option>${TRUCKS.map(x=>`<option>${x[0]}</option>`).join("")}</select></label>`:""}`
-    :rl&&i===RC_ITEM
+    :rl&&i===RCI
     ?`<a href="#receipts" class="ck" style="display:flex;gap:12px;align-items:center;text-decoration:none;color:inherit"><input type="checkbox" tabindex="-1" aria-hidden="true" ${st.c[i]?"checked":""} style="pointer-events:none;width:24px;height:24px;flex:none;accent-color:var(--g)"><span style="flex:1">Today's receipts entered in the app, paper copy in the truck envelope</span><b style="white-space:nowrap;color:var(--g)">${st.c[i]?(rcToday(who)?rcToday(who)+" in ✓":"None ✓"):rcToday(who)?rcToday(who)+" in · tap Done ›":"Enter ›"}</b></a>`
     :`<label class="ck"><input type="checkbox" data-close-i="${i}" ${st.c[i]?"checked":""}><span>${t}</span></label>`).join("")}</div>
   <button class="big" data-close-done ${all?"":"disabled style=\"opacity:.5\""}>Closing done</button>`;
@@ -787,8 +800,14 @@ document.addEventListener("click",e=>{const w=e.target.closest("[data-clk-wt]");
   else if(a==="override"){const why=(document.getElementById("clkWhy")||{}).value||"";if(why.trim().length<3){document.getElementById("clkWhy").focus();return}clkOverride=why.trim();clkConfirm=true;render()}});
 document.addEventListener("change",e=>{const c=e.target.closest("[data-close-i]");const who=store.get("clkname","");if(!c||!who)return;const k="close_"+who+"_"+today(),st=store.get(k,{c:{}});st.c[c.dataset.closeI]=c.checked;store.set(k,st);const y=window.scrollY;render();window.scrollTo(0,y)});
 document.addEventListener("click",e=>{const d=e.target.closest("[data-close-done]");const who=store.get("clkname","");if(!d||d.disabled||!who)return;const k="close_"+who+"_"+today(),st=store.get(k,{c:{}});
-  st.done=true;store.set(k,st);store.set("fleetq",store.get("fleetq",[]).concat([{id:"close-"+Date.now(),Date:today(),Check:"End of day closing",Truck:store.get("truck","")||"-",Driver:who,Odometer:"",Passed:CLOSE_LIST.length,Failed:0,"Failed items":"",Answers:JSON.stringify(CLOSE_LIST.map(t=>[t,"P",""]))}]));fleetSend();location.hash="#clock"});
+  st.done=true;store.set(k,st);store.set("fleetq",store.get("fleetq",[]).concat([{id:"close-"+Date.now(),Date:today(),Check:"End of day closing",Truck:store.get("truck","")||"-",Driver:who,Odometer:"",Passed:closeList(who).length,Failed:0,"Failed items":"",Answers:JSON.stringify(closeList(who).map(t=>[plain(t),"P",""]))}]));fleetSend();location.hash="#clock"});
 setInterval(()=>{if(location.hash==="#closing")sharedLoad()},20000);
+document.addEventListener("change",e=>{const f=e.target.closest("[data-close-photo]");const who=store.get("clkname","");if(!f||!f.files[0]||!who)return;
+  closePhoto=f.files[0];store.set("closephoto_"+who+"_"+today(),true);const y=window.scrollY;render();window.scrollTo(0,y)});
+document.addEventListener("click",e=>{if(!e.target.closest("[data-close-photo-share]"))return;const who=store.get("clkname","");
+  if(!closePhoto){alert("Take the photo again, then send it. (The app doesn't keep photos after it's closed.)");return}
+  const data={files:[closePhoto],text:`Back of ${store.get("truck","")||"the truck"}, end of day ${today()} (${who})`};
+  if(navigator.canShare&&navigator.canShare(data))navigator.share(data).catch(()=>{});else alert("This phone can't send photos from the app. Text it from your camera roll to Zach and Jason.")});
 setInterval(()=>{if(location.hash==="#clock"&&!clkConfirm&&document.activeElement?.tagName!=="SELECT"){const y=window.scrollY;render();window.scrollTo(0,y)}},60000);
 window.addEventListener("online",clkSend); clkSend();
 window.addEventListener("online",fleetSend); fleetSend();
