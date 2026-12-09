@@ -717,8 +717,16 @@ maintenance(){
   <tr><td>Grease zerks (photo)</td><td>Every 2 months</td></tr><tr><td>DOT annual inspection</td><td>Every 12 months</td></tr></table></div>`;
 },
 sops(){
-  const S=["Price and scope approval","Arrival and walkthrough","Protecting the property","Safe lifting and team carries","Loading and securing the load","Sorting: donate, recycle, dispose, refuse","Job photos and job checklist","Closeout: walkthrough, payment, review","Running late and customer updates","When something goes wrong"];
-  return `${back()}<h2>SOPs</h2><p class="proto">Zach is writing these. Due Dec 22.</p><div class="card list" style="padding:0">${S.map((t,i)=>i===0?`<a href="#sop-1"><span>1. ${t}<small>Draft ready</small></span></a>`:`<a href="#sops" aria-disabled="true"><span>${i+1}. ${t}<small>Coming soon</small></span></a>`).join("")}</div>`;
+  if(!SOPS.list&&!SOPS.loading) sopsLoad();
+  if(!SOPS.list) return `${back()}<h2>SOPs</h2><div class="card">${SOPS.err?"Couldn't load the SOPs. Check signal and try again.":"Loading…"}</div>`;
+  const q=(SOPS.q||"").toLowerCase(), hit=x=>!q||(x.title+" "+x.body).toLowerCase().includes(q);
+  const row=x=>`<a href="#sop/${x.id}"><span>${x.number?x.number+". ":""}${esc(x.title)}<small>${esc(x.status||"")}</small></span></a>`;
+  const L=SOPS.list.filter(x=>x.group==="legend"&&hit(x)), M=SOPS.list.filter(x=>x.group==="starter"&&hit(x));
+  return `${back()}<h2>SOPs</h2>
+  <input type="search" data-sop-q value="${esc(SOPS.q||"")}" placeholder="Search SOPs (e.g. hot tub, fridge, dump)" style="width:100%;font:16px Barlow;padding:12px;border-radius:12px;border:1px solid var(--line);margin-bottom:12px">
+  ${L.length?`<h3>Legend SOPs</h3><div class="card list" style="padding:0">${L.map(row).join("")}</div>`:""}
+  ${M.length?`<h3>Starter SOPs</h3><p class="proto">From the Spokane starter manual. We're reviewing each one and adjusting it to how Legend works.</p><div class="card list" style="padding:0">${M.map(row).join("")}</div>`:""}
+  ${!L.length&&!M.length?`<div class="card">No SOP matches "${esc(SOPS.q)}".</div>`:""}`;
 },
 "sop-1"(){
   return `${back("sops","SOPs")}<h2>SOP 1: Price and scope approval ${D}</h2>
@@ -733,8 +741,33 @@ sops(){
   <p class="proto" style="margin:10px 0 0">Add-ons: overload $85 · single item $125+ · specialty $250+ · tires $15 · hot tubs $450+ · bed loads $200-$800 · construction debris and logs +20%.</p></div>`;
 }
 };
+const SOPS={list:null,loading:false,err:false,q:""};
+function sopsLoad(){ SOPS.loading=true; fetch("sops.json",{cache:"no-cache"}).then(r=>{if(!r.ok)throw 0;return r.json()})
+  .then(l=>{SOPS.list=l;SOPS.err=false;store.set("sops_cache",l)}).catch(()=>{SOPS.list=store.get("sops_cache",null);SOPS.err=!SOPS.list})
+  .finally(()=>{SOPS.loading=false;if(/^#sop/.test(location.hash))render()}); }
+function mdHtml(md){
+  const inl=t=>esc(t).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/\[(VERIFY[^\]]*|X|confirm[^\]]*|your [^\]]*)\]/gi,'<mark style="background:#fff3c4;padding:0 3px;border-radius:4px">[$1]</mark>');
+  const out=[]; let list=null, tbl=null;
+  const close=()=>{ if(list){out.push(`<${list.t} style="padding-left:22px;margin:6px 0">${list.i.map(x=>`<li style="margin:6px 0">${inl(x)}</li>`).join("")}</${list.t}>`);list=null}
+    if(tbl){out.push(`<div style="overflow-x:auto"><table>${tbl.map((r,i)=>`<tr>${r.map(c=>i?`<td>${inl(c)}</td>`:`<th>${inl(c)}</th>`).join("")}</tr>`).join("")}</table></div>`);tbl=null} };
+  for(const line of md.split("\n")){ const t=line.trim(); let m;
+    if(!t){close();continue}
+    if(/^\|.*\|$/.test(t)){ if(/^\|[-| ]+\|$/.test(t))continue; const cells=t.slice(1,-1).split("|").map(c=>c.trim()); if(list)close(); (tbl=tbl||[]).push(cells); continue }
+    if((m=/^(#{2,3}) (.*)/.exec(t))){close();out.push(`<h3 style="margin:18px 0 6px">${inl(m[2])}</h3>`);continue}
+    if((m=/^\d+\. (.*)/.exec(t))){ if(!list||list.t!=="ol"){close();list={t:"ol",i:[]}} list.i.push(m[1]); continue }
+    if((m=/^- (?:\[ \] )?(.*)/.exec(t))){ if(!list||list.t!=="ul"){close();list={t:"ul",i:[]}} list.i.push(m[1]); continue }
+    close(); out.push(`<p style="margin:8px 0">${inl(t)}</p>`); }
+  close(); return out.join("");
+}
+function sopView(id){
+  if(!SOPS.list&&!SOPS.loading) sopsLoad();
+  const x=(SOPS.list||[]).find(s=>s.id===id);
+  if(!x) return `${back("sops","SOPs")}<h2>SOP</h2><div class="card">${SOPS.list?"That SOP wasn't found.":"Loading…"}</div>`;
+  return `${back("sops","SOPs")}<h2>${x.number?"SOP "+x.number+": ":""}${esc(x.title)}</h2>${x.status?`<p class="proto">${esc(x.status)}</p>`:""}<div class="card">${mdHtml(x.body)}</div>`;
+}
+document.addEventListener("input",e=>{const i=e.target.closest("[data-sop-q]");if(!i)return;SOPS.q=i.value;const pos=i.selectionStart;render();const j=document.querySelector("[data-sop-q]");if(j){j.focus();j.setSelectionRange(pos,pos)}});
 const soon = id => `${back()}<h2>${(TILES.find(t=>t[0]===id)||[,"Coming soon"])[1]}</h2><div class="card">Coming soon. Training &amp; Onboarding is being built first.</div>`;
-function render(){ const id=(location.hash||"#home").slice(1); const v=views[id]; $("#main").innerHTML = v ? v() : soon(id); window.scrollTo(0,0); }
+function render(){ const id=(location.hash||"#home").slice(1); const v=views[id]||(id.startsWith("sop/")?()=>sopView(id.slice(4)):null); $("#main").innerHTML = v ? v() : soon(id); window.scrollTo(0,0); }
 document.addEventListener("click",e=>{
   const ca=e.target.closest("[data-act]"); if(ca&&!ca.disabled){ckAct(ca.dataset.act,ca.dataset.id);return}
   const o=e.target.closest(".opt"); if(o&&!o.disabled&&o.dataset.q!==undefined){const a=store.get("quiz",{});a[o.dataset.q]=+o.dataset.o;store.set("quiz",a);const y=window.scrollY;render();window.scrollTo(0,y);return}
