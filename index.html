@@ -356,7 +356,16 @@ const PHOTO_ITEM_TEXT="Take a photo of the back of the truck";
 function closeList(who){ if((RANK[POSITION[who]]||1)>=RANK["Crew Lead"]) return CLOSE_LIST;
   const l=CLOSE_LIST.filter(t=>!/^Dump run|^Fuel top off|^Send all estimates|receipts/.test(t)), r=l.findIndex(t=>/recycling/.test(t));
   l.splice(r+1,0,PHOTO_ITEM_TEXT); return l; }
-let closePhoto=null; // the photo itself stays on the phone (shared by text); the line checks once it's taken
+// End-of-day truck photo: shrunk on the phone, queued, then saved in the Hub (/api/photo) so Zach and Jason can look it up.
+function photoSend(){ if(!RC_SITE) return; const q=store.get("photoq",[]); if(!q.length||!navigator.onLine) return;
+  const it=q[0]; fetch("/api/photo",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(it)})
+    .then(r=>{ if(r.ok||r.status===400){ store.set("photoq",store.get("photoq",[]).slice(1)); if(r.ok) store.set("closephoto_saved_"+it.who+"_"+it.date,true);
+      if(location.hash==="#closing"){const y=window.scrollY;render();window.scrollTo(0,y)} photoSend(); } }).catch(()=>{}); }
+function photoShrink(file){ return new Promise((ok,no)=>{ const u=URL.createObjectURL(file), im=new Image();
+  im.onload=()=>{ const k=Math.min(1,1280/Math.max(im.width,im.height)), c=document.createElement("canvas");
+    c.width=Math.round(im.width*k); c.height=Math.round(im.height*k); c.getContext("2d").drawImage(im,0,0,c.width,c.height);
+    URL.revokeObjectURL(u); ok(c.toDataURL("image/jpeg",0.7)); };
+  im.onerror=()=>{URL.revokeObjectURL(u);no()}; im.src=u; }); }
 const plain=t=>String(t).replace(/<br>.*$/,"").replace(/<[^>]+>/g,"");
 const RC_ITEM=CLOSE_LIST.findIndex(t=>/receipts/.test(t));
 // The tools line is the EOD tool check (Jason, Dec 8): it opens that check and only checks itself once it's done today.
@@ -403,7 +412,8 @@ function closingView(){
   return `${back("clock","Clock")}<h2>End of day closing</h2><p class="proto">SOP: End of day closing (draft, Zach). Tap each one when it's done.</p>
   <div class="card">${L.map((t,i)=>i===PHI
     ?`<label class="ck" style="cursor:pointer"><input type="checkbox" tabindex="-1" aria-hidden="true" ${st.c[i]?"checked":""} style="pointer-events:none;width:24px;height:24px;flex:none;accent-color:var(--g)"><span style="flex:1">${t}</span><b style="white-space:nowrap;color:var(--g)">${st.c[i]?"Retake":"📷 Take photo ›"}</b><input type="file" accept="image/*" capture="environment" data-close-photo style="display:none"></label>
-      ${st.c[i]?`<button class="opt" data-close-photo-share style="width:100%;justify-content:center;margin:6px 0 8px">Send the photo to Zach and Jason</button>`:""}`
+      ${st.c[i]?`<p class="who" style="margin:0 0 8px 36px">${store.get("closephoto_saved_"+who+"_"+today(),false)?"Saved in the Hub ✓":"Saving… (sends when there's signal)"}</p>`:""}
+      ${!st.c[i]&&!store.get("truck","")?`<label class="ck" style="gap:8px">Which truck are you on today? <select data-truck style="margin-left:auto;border:1px solid var(--line);font:16px Barlow;padding:8px;border-radius:10px"><option value="">Pick</option>${TRUCKS.map(x=>`<option>${x[0]}</option>`).join("")}</select></label>`:""}`
     :i===TLI
     ?`<a href="#tools-end" class="ck" style="display:flex;gap:12px;align-items:center;text-decoration:none;color:inherit"><input type="checkbox" tabindex="-1" aria-hidden="true" ${st.c[i]?"checked":""} style="pointer-events:none;width:24px;height:24px;flex:none;accent-color:var(--g)"><span style="flex:1">${t}${(()=>{const b=toolsEndBy();return b?`<br><span class="who">Done by ${esc(String(b.who||"").split(" ")[0])}${b.at?" · "+new Date(b.at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}):""}</span>`:""})()}</span><b style="white-space:nowrap;color:var(--g)">${st.c[i]?"Done ✓":"Start ›"}</b></a>
     ${!st.c[i]&&!store.get("truck","")?`<label class="ck" style="gap:8px">Which truck are you on today? <select data-truck style="margin-left:auto;border:1px solid var(--line);font:16px Barlow;padding:8px;border-radius:10px"><option value="">Pick</option>${TRUCKS.map(x=>`<option>${x[0]}</option>`).join("")}</select></label>`:""}`
@@ -436,7 +446,22 @@ const mtId=()=>"M-"+Date.now()+"-"+Math.random().toString(36).slice(2,6);
 const toLocal=t=>t?t.replace(" ","T"):"", fromLocal=v=>v?v.replace("T"," ").slice(0,16):"";
 function manageView(){
   if(!atLeast("Manager")) return `${back()}<h2>Management</h2><div class="card">Managers only. Pick your name on the clock screen.</div>`;
-  return `${back()}<h2>Management</h2><div class="grid"><a class="tile live" href="#mtime"><b>Time clock</b><span>Edit or add anyone's hours</span></a></div>`;
+  return `${back()}<h2>Management</h2><div class="grid"><a class="tile live" href="#mtime"><b>Time clock</b><span>Edit or add anyone's hours</span></a><a class="tile live" href="#mphotos"><b>Truck photos</b><span>End-of-day photos of each truck bed</span></a></div>`;
+}
+const MP={date:"",list:null,loading:false};
+function mphotosView(){
+  if(!atLeast("Manager")) return `${back()}<h2>Truck photos</h2><div class="card">Managers only.</div>`;
+  if(!MP.date) MP.date=today();
+  if(MP.list===null&&!MP.loading){ MP.loading=true; fetch("/api/photo?date="+MP.date).then(r=>r.ok?r.json():[]).catch(()=>[])
+    .then(l=>{MP.list=l;MP.loading=false;if(location.hash==="#mphotos")render()}); }
+  const L=MP.list||[];
+  return `${back("manage","Management")}<h2>Truck photos</h2>
+  <input type="date" data-mp-date value="${MP.date}" style="width:100%;font:16px Barlow;padding:10px;border-radius:10px;border:1px solid var(--line);margin-bottom:8px">
+  <div style="display:flex;gap:8px;margin-bottom:10px"><button class="opt" data-mp="-1" style="flex:1;justify-content:center">‹ Day before</button><button class="opt" data-mp="1" style="flex:1;justify-content:center">Next day ›</button></div>
+  ${MP.list===null?`<div class="card">Loading…</div>`:!L.length?`<div class="card">No truck photos for this day.</div>`:
+    `<div class="grid">${L.sort((a,b)=>(a.at||0)-(b.at||0)).map(x=>`<div class="card" style="padding:10px"><a href="/api/photo?key=${encodeURIComponent(x.key)}" target="_blank"><img src="/api/photo?key=${encodeURIComponent(x.key)}" alt="Back of ${esc(x.truck)}" loading="lazy" style="width:100%;border-radius:10px;display:block"></a>
+      <b>${esc(x.truck)}</b><br><span class="who">${esc(x.who)}${x.at?" · "+new Date(x.at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}):""}</span></div>`).join("")}</div>`}
+  <p class="who">Photos are kept 90 days. Tap one to see it full size.</p>`;
 }
 function mtimeView(){
   if(!atLeast("Manager")) return `${back()}<h2>Time clock</h2><div class="card">Managers only.</div>`;
@@ -532,7 +557,7 @@ function clockView(){
 const views = {
 clock(){ return clockView(); },
 manage(){ return manageView(); },
-mtime(){ return mtimeView(); },
+mtime(){ return mtimeView(); }, mphotos(){ return mphotosView(); },
 closing(){ return closingView(); },
 home(){
   return `<div class="hero"><img src="img/logo.jpg" alt="" style="width:100%;max-width:420px;display:block;margin:0 auto 8px"><p style="text-align:center">Everything for your job, in one place.</p></div>
@@ -803,11 +828,14 @@ document.addEventListener("click",e=>{const d=e.target.closest("[data-close-done
   st.done=true;store.set(k,st);store.set("fleetq",store.get("fleetq",[]).concat([{id:"close-"+Date.now(),Date:today(),Check:"End of day closing",Truck:store.get("truck","")||"-",Driver:who,Odometer:"",Passed:closeList(who).length,Failed:0,"Failed items":"",Answers:JSON.stringify(closeList(who).map(t=>[plain(t),"P",""]))}]));fleetSend();location.hash="#clock"});
 setInterval(()=>{if(location.hash==="#closing")sharedLoad()},20000);
 document.addEventListener("change",e=>{const f=e.target.closest("[data-close-photo]");const who=store.get("clkname","");if(!f||!f.files[0]||!who)return;
-  closePhoto=f.files[0];store.set("closephoto_"+who+"_"+today(),true);const y=window.scrollY;render();window.scrollTo(0,y)});
-document.addEventListener("click",e=>{if(!e.target.closest("[data-close-photo-share]"))return;const who=store.get("clkname","");
-  if(!closePhoto){alert("Take the photo again, then send it. (The app doesn't keep photos after it's closed.)");return}
-  const data={files:[closePhoto],text:`Back of ${store.get("truck","")||"the truck"}, end of day ${today()} (${who})`};
-  if(navigator.canShare&&navigator.canShare(data))navigator.share(data).catch(()=>{});else alert("This phone can't send photos from the app. Text it from your camera roll to Zach and Jason.")});
+  photoShrink(f.files[0]).then(img=>{ const d=today(), q=store.get("photoq",[]).filter(x=>!(x.who===who&&x.date===d));
+    try{ store.set("photoq",q.concat([{date:d,truck:store.get("truck","")||"-",who,at:Date.now(),img}])); }catch(x){ alert("Phone storage is full. Try the photo again."); return; }
+    store.set("closephoto_"+who+"_"+d,true); store.set("closephoto_saved_"+who+"_"+d,false);
+    const y=window.scrollY;render();window.scrollTo(0,y); photoSend(); }).catch(()=>alert("Couldn't read that photo. Try again."));});
+window.addEventListener("online",photoSend); photoSend();
+document.addEventListener("click",e=>{const b=e.target.closest("[data-mp]");if(!b)return;const d=new Date(MP.date+"T12:00");d.setDate(d.getDate()+Number(b.dataset.mp));
+  MP.date=d.toISOString().slice(0,10);MP.list=null;render()});
+document.addEventListener("change",e=>{const i=e.target.closest("[data-mp-date]");if(!i||!i.value)return;MP.date=i.value;MP.list=null;render()});
 setInterval(()=>{if(location.hash==="#clock"&&!clkConfirm&&document.activeElement?.tagName!=="SELECT"){const y=window.scrollY;render();window.scrollTo(0,y)}},60000);
 window.addEventListener("online",clkSend); clkSend();
 window.addEventListener("online",fleetSend); fleetSend();
